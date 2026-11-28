@@ -65,6 +65,6 @@ python3 -m http.server -d site 8080
 ## Hoja de ruta
 
 1. **Bloque 1 — Aritmética básica (`01-arithmetic`)**: 4 programas (`add`, `sub`, `mul`, `div`) recorriendo los 6 niveles hasta los bytes reales en hex y binario.
-2. **Bloque 2 — Control de flujo y memoria**: condicionales, bucles, arreglos y pila.
-3. **Bloque 3 — Mini-emulador**: construir un emulador didáctico que decodifique y ejecute instrucciones paso a paso (registros, flags, memoria).
-4. **Bloque 4 — Visualizador web**: interfaz interactiva para ver el descenso entre capas, registros, flags y bytes en vivo.
+2. **Bloque 2 — Calculadora real en puro ensamblador (`04-assembler/02-calculator/`)**: ejecutable nativo Linux de **493 bytes** en `.text` (cero C, cero `libc`, `syscall` directo) + visualizador `site/calculator.html`.
+3. **Bloque 3 — Computadora mecánica de canicas (`site/digicomp.html`)**: emulador interactivo con gravedad y flip-flops inspirado en *Digi-Comp II* (`COUNT`, `ADD`, `MULTIPLY`).
+4. **Bloque 4 — Laboratorio web «Dentro del silicio» (`site/`)**: escalera de 6 niveles, compuertas de `add` (`alu.html`), máquina visual x86_64 (`emulator.html`) y retos de ingeniería inversa (`challenges.html`).

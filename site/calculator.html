@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora Destripada · Dentro del silicio</title>
+<meta name="description" content="Destripa una calculadora real hecha en 493 bytes de puro ensamblador x86_64 sin C ni libc: desde teclas ASCII y sys_read hasta la ALU y sys_write.">
+<meta name="theme-color" content="#060e10">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  main.calc-wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 28px 22px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .calc-head h1 { font-size: clamp(1.75rem, 3.6vw, 2.45rem); margin: 0 0 8px; }
+  .calc-head p { margin: 0; color: var(--muted); max-width: 760px; font-size: 15.5px; }
+
+  .expr-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .expr-inputs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .calc-input {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: #eaf4f4;
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+    width: 115px;
+    outline: none;
+  }
+  .calc-input:focus { border-color: var(--mint); }
+  .op-select {
+    background: var(--surface-2);
+    border: 1px solid var(--mint);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--mint);
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 1050px) { .pipeline { grid-template-columns: 1fr; } }
+
+  .stage-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--line2);
+    border-radius: var(--radius);
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    opacity: 0.45;
+    transition: all 0.22s ease;
+  }
+  .stage-card.done { opacity: 0.92; border-top-color: var(--mint); }
+  .stage-card.active {
+    opacity: 1;
+    border-color: var(--gold);
+    border-top-color: var(--gold);
+    box-shadow: 0 12px 30px -22px rgba(245, 158, 11, 0.55);
+    transform: translateY(-2px);
+  }
+  .stage-num { font-family: var(--mono); font-size: 11px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.08em; }
+  .stage-card h3 { margin: 0; font-size: 15px; }
+  .stage-body { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .ascii-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ascii-box {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-family: var(--mono);
+    text-align: center;
+    min-width: 36px;
+  }
+  .ascii-box .ch { font-size: 13px; font-weight: 700; color: #2dd4bf; display: block; }
+  .ascii-box .hx { font-size: 10px; color: #fbbf24; }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
+  .terminal-out {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #eaf4f4;
+  }
+  .terminal-out .prompt { color: var(--mint); }
+  .terminal-out .ans { color: var(--gold); font-size: 20px; font-weight: 800; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#071013" stroke="#27444d"/>
+      <rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#f59e0b"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <b>Dentro del <em>silicio</em></b>
+    <span>Calculadora 493 B</span>
+  </a>
+  <span class="chip">0% C · 0% libc · 493 bytes .text</span>
+  <nav class="top-nav">
+    <a href="index.html">6 Niveles</a>
+    <a href="digicomp.html">Mecánica</a>
+    <a href="alu.html">Cómo suma</a>
+    <a href="emulator.html">La Máquina</a>
+    <a href="calculator.html" class="active">Calculadora</a>
+    <a href="challenges.html">Retos RE</a>
+    <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
+  </nav>
+</header>
+
+<main class="calc-wrap">
+  <div class="calc-head">
+    <div class="eyebrow">Bloque 02 · Sin C, sin libc, directo al kernel Linux</div>
+    <h1>Calculadora real destripada (493 bytes de código máquina)</h1>
+    <p>
+      El programa <code>04-assembler/02-calculator/calc.s</code> es una calculadora nativa de Linux ensamblada solo con <code>as</code> y <code>ld</code>.
+      Aquí ves las <b>5 etapas exactas</b> que recorre tu cuenta desde que tocas las teclas hasta que Linux imprime la respuesta con <code>syscall</code> (<code>0f 05</code>).
+    </p>
+  </div>
+
+  <section class="panel expr-bar">
+    <div class="expr-inputs">
+      <input class="calc-input" id="cA" type="text" value="12" aria-label="Primer número">
+      <select class="op-select" id="cOp" aria-label="Operador">
+        <option value="+">+</option>
+        <option value="-">−</option>
+        <option value="*" selected>×</option>
+        <option value="/">÷</option>
+      </select>
+      <input class="calc-input" id="cB" type="text" value="7" aria-label="Segundo número">
+      <span class="mono" style="color:var(--dim);font-size:13px" id="rawExprTag"></span>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-gold" id="btnNextStage">Siguiente etapa →</button>
+      <button class="btn btn-primary" id="btnAllStages">Correr 5 etapas</button>
+      <button class="btn btn-ghost" id="btnResetStages">Reiniciar</button>
+    </div>
+  </section>
+
+  <!-- 5 etapas de la calculadora -->
+  <div class="pipeline" id="pipeline">
+    <article class="stage-card active" data-s="0">
+      <div class="stage-num">Etapa 1 · sys_read (0)</div>
+      <h3>Teclado → Bytes ASCII</h3>
+      <div class="stage-body">El teclado no manda números: manda letras en código ASCII dentro de <code>inbuf</code>.</div>
+      <div class="ascii-strip" id="s1Bytes"></div>
+    </article>
+
+    <article class="stage-card" data-s="1">
+      <div class="stage-num">Etapa 2 · parse_i64</div>
+      <h3>ASCII → Binario</h3>
+      <div class="stage-body" id="s2Body"></div>
+    </article>
+
+    <article class="stage-card" data-s="2">
+      <div class="stage-num">Etapa 3 · cmp + ALU</div>
+      <h3>Elegir operador y calcular</h3>
+      <div class="stage-body" id="s3Body"></div>
+    </article>
+
+    <article class="stage-card" data-s="3">
+      <div class="stage-num">Etapa 4 · format_i64</div>
+      <h3>Binario → ASCII</h3>
+      <div class="stage-body" id="s4Body"></div>
+      <div class="ascii-strip" id="s4Bytes"></div>
+    </article>
+
+    <article class="stage-card" data-s="4">
+      <div class="stage-num">Etapa 5 · sys_write (1)</div>
+      <h3>syscall (0f 05) → Pantalla</h3>
+      <div class="stage-body" id="s5Body"></div>
+    </article>
+  </div>
+
+  <div class="detail-grid">
+    <section class="panel">
+      <div class="eyebrow" id="stageAsmTitle">Código x86_64 real de esta etapa (calc.s)</div>
+      <pre class="code" id="stageAsm"></pre>
+    </section>
+
+    <section class="panel">
+      <div class="eyebrow">Salida real en terminal Linux</div>
+      <div class="terminal-out">
+        <div><span class="prompt">$</span> echo "<span id="termCmd">12 * 7</span>" | ./calc</div>
+        <div class="ans" id="termAns">…</div>
+      </div>
+      <p style="margin:12px 0 0;font-size:13.5px;color:var(--muted)">
+        Binario ELF completo: <b>9.7 KB</b> (sección <code>.text</code> = <b>493 bytes</b>). Sin <code>gcc</code>, sin <code>glibc</code>: solo <code>as</code> + <code>ld</code>.
+      </p>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <b>Dentro del silicio</b> · Bloque 02 · <a href="digicomp.html">Explorar la Computadora Mecánica con canicas →</a>
+</footer>
+
+<script type="module">
+  import { highlightCode } from "./js/highlight.js";
+  import { initThemeToggle } from "./js/theme.js";
+  initThemeToggle("btnTheme");
+
+  const SNIPPETS = [
+    `# Etapa 1: leer teclado con syscall 0 (sys_read)\nxor rax, rax          ; rax = 0 (sys_read)\nxor rdi, rdi          ; rdi = 0 (stdin)\nlea rsi, [rip+inbuf]  ; dirección del buffer\nmov rdx, 127          ; máximo 127 bytes\nsyscall               ; 0f 05 -> llama al kernel Linux`,
+    `# Etapa 2: convertir dígitos ASCII ('0'..'9') a entero\nparse_loop:\n    movzx rcx, byte ptr [rsi]\n    sub   rcx, '0'        ; '4' (0x34) - 0x30 = 4\n    cmp   rcx, 9\n    ja    parse_done\n    imul  rax, rax, 10    ; acc = acc * 10\n    add   rax, rcx        ; acc = acc + dígito\n    inc   rsi\n    jmp   parse_loop`,
+    `# Etapa 3: comparar operador y saltar a la ALU\ncmp r13b, '+'   ; 0x2b\nje  .do_add     ; add rax, r14\ncmp r13b, '-'   ; 0x2d\nje  .do_sub     ; sub rax, r14\ncmp r13b, '*'   ; 0x2a\nje  .do_mul     ; imul rax, r14\ncmp r13b, '/'   ; 0x2f\nje  .do_div     ; cqo + idiv r14`,
+    `# Etapa 4: convertir entero -> texto dividiendo entre 10\nformat_loop:\n    xor rdx, rdx\n    div r10             ; rax = rax / 10, rdx = residuo\n    add dl, '0'         ; dígito 0..9 -> ASCII 0x30..0x39\n    dec rsi\n    mov byte ptr [rsi], dl\n    test rax, rax\n    jnz format_loop`,
+    `# Etapa 5: escribir en stdout y salir limpio\nmov rax, 1        ; syscall 1 = sys_write\nmov rdi, 1        ; fd 1 = stdout (pantalla)\nsyscall           ; 0f 05 -> imprime outbuf\n\nmov rax, 60       ; syscall 60 = sys_exit\nxor rdi, rdi      ; código de salida 0\nsyscall`,
+  ];
+
+  let stage = 0;
+  const cA = document.getElementById("cA");
+  const cB = document.getElementById("cB");
+  const cOp = document.getElementById("cOp");
+
+  function parseI(el) {
+    try { return BigInt((el.value || "0").trim()); } catch { return 0n; }
+  }
+
+  function asciiBadges(str, el) {
+    el.innerHTML = "";
+    for (const ch of str) {
+      const code = ch.charCodeAt(0);
+      const disp = ch === "\n" ? "\\n" : ch === " " ? "␣" : ch;
+      const box = document.createElement("div");
+      box.className = "ascii-box";
+      box.innerHTML = `<span class="ch">${disp}</span><span class="hx">0x${code.toString(16).padStart(2, "0")}</span>`;
+      el.appendChild(box);
+    }
+  }
+
+  function render() {
+    const a = parseI(cA);
+    const b = parseI(cB);
+    const op = cOp.value;
+    const raw = `${a} ${op} ${b}\n`;
+    document.getElementById("rawExprTag").textContent = `"${a} ${op} ${b}\\n" (${raw.length} bytes)`;
+    document.getElementById("termCmd").textContent = `${a} ${op} ${b}`;
+
+    let err = null;
+    let res = 0n;
+    if (op === "+") res = a + b;
+    else if (op === "-") res = a - b;
+    else if (op === "*") res = a * b;
+    else if (op === "/") {
+      if (b === 0n) err = "ERR: div0";
+      else res = a / b;
+    }
+
+    // Etapa 1
+    asciiBadges(raw, document.getElementById("s1Bytes"));
+
+    // Etapa 2
+    document.getElementById("s2Body").innerHTML =
+      `Bucle <code>acc = acc*10 + (byte - 0x30)</code>:<br>` +
+      `<code>r12 = ${a}</code> (0x${(a < 0n ? -a : a).toString(16)})<br>` +
+      `<code>r13b = '${op}'</code> (0x${op.charCodeAt(0).toString(16)})<br>` +
+      `<code>r14 = ${b}</code>`;
+
+    // Etapa 3
+    const opMap = { "+": "add rax, r14", "-": "sub rax, r14", "*": "imul rax, r14", "/": "cqo + idiv r14" };
+    document.getElementById("s3Body").innerHTML = err
+      ? `Protección activa: divisor es <code>0</code> → salta a <code>.div_error</code>.`
+      : `<code>cmp r13b, '${op}'</code> coincide → ejecuta <code>${opMap[op]}</code>.<br>Resultado binario en <code>rax = <b>${res}</b></code>.`;
+
+    // Etapa 4
+    const outStr = (err || res.toString()) + "\n";
+    document.getElementById("s4Body").innerHTML = err
+      ? `Usa la cadena constante <code>err_div</code> en <code>.rodata</code>.`
+      : `Divide <code>${res < 0n ? -res : res}</code> entre 10 repetidamente y suma <code>0x30</code> a cada residuo:`;
+    asciiBadges(outStr, document.getElementById("s4Bytes"));
+
+    // Etapa 5
+    document.getElementById("s5Body").innerHTML =
+      `<code>rax=1</code> (write), <code>rdi=1</code> (stdout), <code>rdx=${outStr.length}</code> bytes → <code>syscall (0f 05)</code> imprime <b>${err || res}</b>.`;
+
+    // Tarjetas activas
+    document.querySelectorAll(".stage-card").forEach((card, i) => {
+      card.classList.toggle("active", i === stage);
+      card.classList.toggle("done", i < stage);
+    });
+
+    document.getElementById("stageAsmTitle").textContent = `Ensamblador real (calc.s) · Etapa ${stage + 1} de 5`;
+    document.getElementById("stageAsm").innerHTML = highlightCode(SNIPPETS[stage], "asm");
+    document.getElementById("termAns").textContent = stage >= 4 ? (err || res.toString()) : "(avanza hasta la Etapa 5…)";
+    document.getElementById("btnNextStage").disabled = stage >= 4;
+  }
+
+  document.getElementById("btnNextStage").addEventListener("click", () => { if (stage < 4) { stage++; render(); } });
+  document.getElementById("btnAllStages").addEventListener("click", () => { stage = 4; render(); });
+  document.getElementById("btnResetStages").addEventListener("click", () => { stage = 0; render(); });
+  cA.addEventListener("input", () => { stage = 0; render(); });
+  cB.addEventListener("input", () => { stage = 0; render(); });
+  cOp.addEventListener("change", () => { stage = 0; render(); });
+
+  document.querySelectorAll(".stage-card").forEach((card) => {
+    card.style.cursor = "pointer";
+    card.addEventListener("click", () => { stage = Number(card.dataset.s); render(); });
+  });
+
+  render();
+</script>
+</body>
+</html>
