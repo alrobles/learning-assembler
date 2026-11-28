@@ -406,6 +406,70 @@
     border-color: var(--gold);
     color: var(--gold);
   }
+
+  /* Pestañas internas del panel 1/3 (Guía | Glosario) */
+  .side-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: #070a10;
+    padding: 4px;
+    border-radius: var(--pill);
+    border: 1px solid var(--line2);
+  }
+  .side-tab {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: var(--pill);
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all var(--t-fast);
+  }
+  .side-tab.active {
+    background: var(--gold);
+    color: #05070b;
+    font-weight: 700;
+  }
+  .gloss-search {
+    width: 100%;
+    background: #070a10;
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    padding: 8px 12px;
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    outline: none;
+  }
+  .gloss-search:focus { border-color: var(--gold); }
+  .gloss-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 540px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .gloss-item {
+    background: #070a10;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .gloss-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .gloss-term { font-family: var(--mono); font-weight: 700; color: var(--gold); font-size: 13.5px; }
+  .gloss-cat { font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--blue); letter-spacing: 0.06em; }
+  .gloss-short { margin: 0 0 4px; font-size: 13px; color: var(--fg); font-weight: 500; line-height: 1.45; }
+  .gloss-detail { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -585,20 +649,32 @@
   </div>
 
     <aside class="guide-panel" id="guidePanel" aria-live="polite">
-      <div class="guide-head">
-        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px">
-          <span class="guide-badge" id="guideBadge">Inicio · Paso 0</span>
-          <span class="mono" style="font-size:11px;color:var(--dim)">Guía · 1/3</span>
+      <div class="side-tabs" id="sideTabs">
+        <button class="side-tab active" data-tab="guide">Guía paso a paso</button>
+        <button class="side-tab" data-tab="glossary">Glosario</button>
+      </div>
+
+      <div id="tabGuide" style="display:flex;flex-direction:column;gap:14px">
+        <div class="guide-head">
+          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px">
+            <span class="guide-badge" id="guideBadge">Inicio · Paso 0</span>
+            <span class="mono" style="font-size:11px;color:var(--dim)">Guía · 1/3</span>
+          </div>
+          <h2 class="guide-title" id="guideTitle">La CPU está lista para arrancar</h2>
         </div>
-        <h2 class="guide-title" id="guideTitle">La CPU está lista para arrancar</h2>
+        <p class="guide-story" id="guideStory"></p>
+        <div class="fde-grid">
+          <div class="fde-card fetch"><b>1 · Fetch (Leer bytes)</b><span id="guideFetch"></span></div>
+          <div class="fde-card decode"><b>2 · Decode (Entender)</b><span id="guideDecode"></span></div>
+          <div class="fde-card exec"><b>3 · Execute (Cambios)</b><span id="guideExec"></span></div>
+        </div>
+        <div class="guide-log" id="guideLog"></div>
       </div>
-      <p class="guide-story" id="guideStory"></p>
-      <div class="fde-grid">
-        <div class="fde-card fetch"><b>1 · Fetch (Leer bytes)</b><span id="guideFetch"></span></div>
-        <div class="fde-card decode"><b>2 · Decode (Entender)</b><span id="guideDecode"></span></div>
-        <div class="fde-card exec"><b>3 · Execute (Cambios)</b><span id="guideExec"></span></div>
+
+      <div id="tabGlossary" hidden style="display:none;flex-direction:column;gap:10px">
+        <input class="gloss-search" id="emuGlossSearch" type="search" placeholder="Buscar: rax, rdi, rsi, ALU, CF, ModR/M…">
+        <div class="gloss-list" id="emuGlossList"></div>
       </div>
-      <div class="guide-log" id="guideLog"></div>
     </aside>
   </div>
 </main>
@@ -621,6 +697,7 @@
   } from "./js/x86_emu.js";
   import { highlightCode } from "./js/highlight.js";
   import { explainState } from "./js/narrator.js";
+  import { GLOSSARY } from "./js/glossary.js";
 
   const params = new URLSearchParams(window.location.search);
   let currentKey = PROGRAMS[params.get("prog")] ? params.get("prog") : "add";
@@ -916,6 +993,58 @@
     btnToggleGuide.classList.toggle("active", showGuide);
     render();
   });
+
+  // Pestañas Guía | Glosario dentro del panel 1/3
+  const tabGuide = document.getElementById("tabGuide");
+  const tabGlossary = document.getElementById("tabGlossary");
+  const emuGlossSearch = document.getElementById("emuGlossSearch");
+  const emuGlossList = document.getElementById("emuGlossList");
+
+  function renderEmuGlossary() {
+    const q = (emuGlossSearch.value || "").trim().toLowerCase();
+    const items = GLOSSARY.filter((g) =>
+      !q ||
+      g.term.toLowerCase().includes(q) ||
+      g.category.toLowerCase().includes(q) ||
+      g.short.toLowerCase().includes(q) ||
+      g.detail.toLowerCase().includes(q)
+    );
+    emuGlossList.innerHTML = "";
+    if (!items.length) {
+      emuGlossList.innerHTML = `<div style="color:var(--dim);font-family:var(--mono);font-size:12px">Sin coincidencias para «${q}».</div>`;
+      return;
+    }
+    for (const item of items) {
+      const div = document.createElement("div");
+      div.className = "gloss-item";
+      div.innerHTML = `
+        <div class="gloss-item-head">
+          <span class="gloss-term">${item.term}</span>
+          <span class="gloss-cat">${item.category}</span>
+        </div>
+        <p class="gloss-short">${item.short}</p>
+        <p class="gloss-detail">${item.detail}</p>
+      `;
+      emuGlossList.appendChild(div);
+    }
+  }
+
+  document.getElementById("sideTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-tab]");
+    if (!btn) return;
+    const isGloss = btn.dataset.tab === "glossary";
+    for (const b of e.currentTarget.querySelectorAll("button")) b.classList.toggle("active", b === btn);
+    tabGuide.style.display = isGloss ? "none" : "flex";
+    tabGlossary.hidden = !isGloss;
+    tabGlossary.style.display = isGloss ? "flex" : "none";
+    if (isGloss) {
+      renderEmuGlossary();
+      emuGlossSearch.focus();
+    }
+  });
+
+  emuGlossSearch.addEventListener("input", renderEmuGlossary);
+  renderEmuGlossary();
 
   function startMystery() {
     const pool = ["add", "sub", "mul", "div", "add_lea"];

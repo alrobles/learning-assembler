@@ -239,6 +239,7 @@
   <nav class="top-nav">
     <a href="#niveles" class="active">6 Niveles</a>
     <a href="#programas">4 Programas</a>
+    <a href="#glosario">Glosario</a>
     <a href="emulator.html" class="gh">Emulador →</a>
   </nav>
 </header>
@@ -358,6 +359,29 @@
 
     <div class="sim-grid" id="simGrid"></div>
   </section>
+
+  <section class="band" id="glosario">
+    <div class="band-head">
+      <div class="eyebrow">Diccionario rápido</div>
+      <h2>Glosario del silicio</h2>
+      <p>
+        ¿Qué es <code>rax</code>, <code>rdi</code>, <code>rsi</code>, la <code>ALU</code> o un byte <code>ModR/M</code>?
+        Busca cualquier término en lenguaje claro.
+      </p>
+    </div>
+
+    <div class="ladder-controls">
+      <div class="pills" id="glossCats"></div>
+      <input
+        id="glossSearch"
+        type="search"
+        placeholder="Buscar término (rax, ALU, CF, cqo…)"
+        style="background:#070a10;border:1px solid var(--line2);border-radius:var(--pill);padding:8px 16px;color:var(--fg);font-family:var(--mono);font-size:13px;min-width:250px;outline:none"
+      >
+    </div>
+
+    <div class="sim-grid" id="glossGrid"></div>
+  </section>
 </main>
 
 <footer class="foot">
@@ -367,6 +391,7 @@
 <script type="module">
   import { PROGRAMS, disassembleAll, fmtHex8, fmtBin8 } from "./js/x86_emu.js";
   import { highlightCode } from "./js/highlight.js";
+  import { GLOSSARY, GLOSSARY_CATEGORIES } from "./js/glossary.js";
 
   let currentKey = "add";
   let currentLang = "python";
@@ -506,6 +531,60 @@
   renderPills();
   renderLevels();
   renderCards();
+
+  // Glosario interactivo en portada
+  let glossCat = "Todos";
+  const glossCats = document.getElementById("glossCats");
+  const glossGrid = document.getElementById("glossGrid");
+  const glossSearch = document.getElementById("glossSearch");
+
+  function renderGlossCats() {
+    glossCats.innerHTML = "";
+    for (const cat of GLOSSARY_CATEGORIES) {
+      const btn = document.createElement("button");
+      btn.className = "pill-btn" + (cat === glossCat ? " active" : "");
+      btn.textContent = cat;
+      btn.addEventListener("click", () => {
+        glossCat = cat;
+        renderGlossCats();
+        renderGlossary();
+      });
+      glossCats.appendChild(btn);
+    }
+  }
+
+  function renderGlossary() {
+    const q = (glossSearch.value || "").trim().toLowerCase();
+    const items = GLOSSARY.filter((item) => {
+      if (glossCat !== "Todos" && item.category !== glossCat) return false;
+      if (!q) return true;
+      return (
+        item.term.toLowerCase().includes(q) ||
+        item.short.toLowerCase().includes(q) ||
+        item.detail.toLowerCase().includes(q)
+      );
+    });
+    glossGrid.innerHTML = "";
+    if (!items.length) {
+      glossGrid.innerHTML = `<p style="color:var(--dim);font-family:var(--mono);font-size:13px">Sin coincidencias para «${q}».</p>`;
+      return;
+    }
+    for (const item of items) {
+      const card = document.createElement("article");
+      card.className = "sim-card";
+      card.innerHTML = `
+        <span class="sim-tag">${item.category}</span>
+        <h3 class="mono" style="color:var(--gold)">${item.term}</h3>
+        <p style="color:var(--fg);font-weight:500">${item.short}</p>
+        <p style="font-size:13px">${item.detail}</p>
+      `;
+      glossGrid.appendChild(card);
+    }
+  }
+
+  glossSearch.addEventListener("input", renderGlossary);
+  renderGlossCats();
+  renderGlossary();
 </script>
 </body>
 </html>
