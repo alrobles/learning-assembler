@@ -301,6 +301,96 @@
   .status-box.ok { border-color: rgba(105, 219, 124, 0.55); background: rgba(105, 219, 124, 0.08); }
   .status-box.fault { border-color: rgba(255, 107, 107, 0.6); background: rgba(255, 107, 107, 0.1); color: #ffd4d4; }
   .status-box b { color: #fff; }
+
+  /* Ventana auxiliar: Guía paso a paso */
+  .guide-panel {
+    background: linear-gradient(180deg, rgba(240, 192, 0, 0.06), var(--surface));
+    border: 1px solid rgba(240, 192, 0, 0.35);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 12px 32px -24px rgba(240, 192, 0, 0.35);
+  }
+  .guide-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .guide-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: var(--pill);
+    background: rgba(240, 192, 0, 0.14);
+    color: var(--gold);
+    border: 1px solid rgba(240, 192, 0, 0.4);
+  }
+  .guide-title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+    color: #fff;
+  }
+  .guide-story {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.62;
+    color: #dde6f0;
+  }
+  .fde-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 760px) {
+    .fde-grid { grid-template-columns: 1fr; }
+  }
+  .fde-card {
+    background: #070a10;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fde-card b {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .fde-card.fetch b { color: var(--blue); }
+  .fde-card.decode b { color: var(--purple); }
+  .fde-card.exec b { color: var(--green); }
+
+  .guide-log {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--hair);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .log-pill {
+    padding: 3px 9px;
+    border-radius: var(--pill);
+    background: #070a10;
+    border: 1px solid var(--line2);
+    color: var(--muted);
+  }
+  .log-pill.latest {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
 </style>
 </head>
 <body>
@@ -331,6 +421,7 @@
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
       <div class="pills" id="progPills"></div>
+      <button class="re-toggle active" id="btnToggleGuide" title="Mostrar u ocultar la ventana auxiliar de explicación paso a paso">Guía paso a paso</button>
       <button class="re-toggle" id="btnBlindRE" title="Oculta mnemónicos para practicar ingeniería inversa">Modo RE ciego</button>
     </div>
   </div>
@@ -380,6 +471,23 @@
     </div>
     <div class="re-feedback" id="reFeedback"></div>
   </div>
+
+  <aside class="guide-panel" id="guidePanel" aria-live="polite">
+    <div class="guide-head">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="guide-badge" id="guideBadge">Inicio · Paso 0</span>
+        <h2 class="guide-title" id="guideTitle">La CPU está lista para arrancar</h2>
+      </div>
+      <span class="mono" style="font-size:11.5px;color:var(--dim)">Ventana auxiliar · se actualiza con «Paso →»</span>
+    </div>
+    <p class="guide-story" id="guideStory"></p>
+    <div class="fde-grid">
+      <div class="fde-card fetch"><b>1 · Fetch (Leer bytes)</b><span id="guideFetch"></span></div>
+      <div class="fde-card decode"><b>2 · Decode (Entender)</b><span id="guideDecode"></span></div>
+      <div class="fde-card exec"><b>3 · Execute (Cambios)</b><span id="guideExec"></span></div>
+    </div>
+    <div class="guide-log" id="guideLog"></div>
+  </aside>
 
   <div class="workbench">
     <div class="col">
@@ -495,16 +603,20 @@
     fmtBin8,
   } from "./js/x86_emu.js";
   import { highlightCode } from "./js/highlight.js";
+  import { explainState } from "./js/narrator.js";
 
   const params = new URLSearchParams(window.location.search);
   let currentKey = PROGRAMS[params.get("prog")] ? params.get("prog") : "add";
   let blindRE = false;
+  let showGuide = true;
 
   const inputA = document.getElementById("inputA");
   const inputB = document.getElementById("inputB");
   const reBox = document.getElementById("reBox");
   const reFeedback = document.getElementById("reFeedback");
   const btnBlindRE = document.getElementById("btnBlindRE");
+  const btnToggleGuide = document.getElementById("btnToggleGuide");
+  const guidePanel = document.getElementById("guidePanel");
 
   inputA.value = PROGRAMS[currentKey].defaultA;
   inputB.value = PROGRAMS[currentKey].defaultB;
@@ -751,7 +863,40 @@
     } else {
       statusBox.innerHTML = `Listo en <code>rip = +${cpu.regs.rip}</code>. Usa <b>Paso →</b> (o teclas <code>←</code> / <code>→</code>) para avanzar o retroceder.`;
     }
+
+    // 7. Ventana auxiliar: guía paso a paso
+    guidePanel.hidden = !showGuide;
+    if (showGuide) {
+      const g = explainState(cpu, blindRE);
+      document.getElementById("guideBadge").textContent = g.badge;
+      document.getElementById("guideTitle").textContent = g.title;
+      document.getElementById("guideStory").textContent = g.story;
+      document.getElementById("guideFetch").textContent = g.fetch;
+      document.getElementById("guideDecode").textContent = g.decode;
+      document.getElementById("guideExec").textContent = g.execute;
+
+      const logWrap = document.getElementById("guideLog");
+      logWrap.innerHTML = "";
+      if (!cpu.trace.length) {
+        logWrap.innerHTML = `<span style="color:var(--dim)">Bitácora: pulsa el botón amarillo «Paso →» para registrar cada instrucción ejecutada.</span>`;
+      } else {
+        cpu.trace.forEach((t, i) => {
+          const pill = document.createElement("span");
+          pill.className = "log-pill" + (i === cpu.trace.length - 1 ? " latest" : "");
+          pill.textContent = blindRE
+            ? `Paso ${t.step}: ??? → rax=${t.rax}`
+            : `Paso ${t.step}: ${t.mnemonic} → rax=${t.rax}`;
+          logWrap.appendChild(pill);
+        });
+      }
+    }
   }
+
+  btnToggleGuide.addEventListener("click", () => {
+    showGuide = !showGuide;
+    btnToggleGuide.classList.toggle("active", showGuide);
+    render();
+  });
 
   function startMystery() {
     const pool = ["add", "sub", "mul", "div", "add_lea"];
