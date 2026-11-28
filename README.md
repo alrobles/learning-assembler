@@ -46,6 +46,14 @@ Cada práctica sigue el mismo algoritmo pequeño (por ejemplo: suma de arreglo, 
 | `03-compiler/` | Nivel 3 | Dumps de compilador (`-S`, `-fdump-tree-*`), comparativas `-O0` vs `-O2` vs `-O3` |
 | `04-assembler/` | Nivel 4 | Rutinas en ensamblador x86_64 (sintaxis Intel) enlazadas y probadas |
 | `05-machine-and-re/` | Nivel 5 | Retos de ingeniería inversa, desensamblado (`objdump`) y análisis con `gdb` |
+| `site/` | Web | Página interactiva «De la intención al silicio» + mini-emulador x86_64 (HTML/CSS/JS puro, offline) |
+
+### Ver la página interactiva en local
+
+```bash
+python3 -m http.server -d site 8080
+# Abre http://localhost:8080
+```
 
 ## Herramientas base (Linux x86_64)
 

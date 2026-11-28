@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De la intención al silicio · aprender ensamblador x86_64</title>
+<meta name="description" content="Laboratorio interactivo en español para aprender ensamblador x86_64 e ingeniería inversa descendiendo desde la IA generativa hasta los bytes reales de la CPU. Sin librerías y sin conexión.">
+<meta name="theme-color" content="#05070b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070b'/%3E%3Crect x='9' y='9' width='14' height='14' rx='3' fill='none' stroke='%234dabf7' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23f0c000'/%3E%3Cpath d='M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4' stroke='%239aa4b0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  .hero {
+    position: relative;
+    min-height: min(82svh, 680px);
+    display: grid;
+    place-items: center;
+    padding: 56px 20px 64px;
+    overflow: hidden;
+    text-align: center;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(980px 500px at 50% 8%, rgba(31, 111, 235, 0.14), transparent 70%),
+      radial-gradient(720px 420px at 80% 85%, rgba(240, 192, 0, 0.08), transparent 70%);
+  }
+  #heroCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0.55;
+  }
+  .hero-scrim {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(920px, 100%);
+    height: min(520px, 78svh);
+    background: radial-gradient(closest-side, rgba(5, 7, 11, 0.8), rgba(5, 7, 11, 0.35) 60%, transparent 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .hero-inner { position: relative; max-width: 820px; z-index: 2; }
+  h1 {
+    font-size: clamp(2.3rem, 6.2vw, 3.9rem);
+    line-height: 1.06;
+    margin: 0 0 20px;
+    letter-spacing: -0.022em;
+  }
+  h1 em { font-style: normal; color: var(--gold); }
+  .lede {
+    font-size: clamp(1rem, 2.3vw, 1.16rem);
+    color: #c3ccd6;
+    max-width: 670px;
+    margin: 0 auto 14px;
+  }
+  .lede b { color: #fff; font-weight: 600; }
+  .live-opcode {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 0 auto 28px;
+  }
+  .live-opcode b { color: var(--blue); }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* ---------- Escalera interactiva ---------- */
+  .ladder-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .ladder-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+  }
+  .level-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color var(--t-fast);
+  }
+  .level-card:hover { border-color: var(--line2); }
+  .level-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .level-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: var(--pill);
+    border: 1px solid var(--hair);
+    color: var(--gold);
+    background: rgba(240, 192, 0, 0.06);
+  }
+  .level-card h3 {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .level-desc {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .sub-tabs {
+    display: inline-flex;
+    gap: 4px;
+    background: #070a10;
+    padding: 3px;
+    border-radius: var(--pill);
+    border: 1px solid var(--line);
+  }
+  .sub-tab {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: var(--pill);
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .sub-tab.active { background: var(--line2); color: var(--fg); }
+
+  .byte-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bin-line {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--dim);
+    background: #070a10;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    word-break: break-all;
+    line-height: 1.6;
+  }
+
+  /* ---------- Tarjetas de simuladores ---------- */
+  .sim-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+  }
+  .sim-card {
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: transform var(--t-fast), border-color var(--t-fast);
+  }
+  .sim-card:hover { transform: translateY(-2px); border-color: #3d4856; }
+  .sim-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--blue);
+  }
+  .sim-card h3 { margin: 0; font-family: var(--sans); font-size: 18px; }
+  .sim-card p { margin: 0; font-size: 14px; color: var(--muted); flex: 1; }
+  .sim-hex {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--gold);
+    background: #070a10;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#0d1117" stroke="#30363d"/>
+      <rect x="9" y="9" width="14" height="14" rx="3" fill="none" stroke="#4dabf7" stroke-width="1.8"/>
+      <circle cx="16" cy="16" r="3" fill="#f0c000"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#9aa4b0" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <b>De la intención <em>al silicio</em></b>
+    <span>alrobles Factory</span>
+  </a>
+  <span class="chip">x86_64 · sin librerías · offline</span>
+  <nav class="top-nav">
+    <a href="#niveles" class="active">6 Niveles</a>
+    <a href="#programas">4 Programas</a>
+    <a href="emulator.html" class="gh">Emulador →</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <canvas id="heroCanvas" aria-hidden="true"></canvas>
+    <div class="hero-scrim" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <h1>De la intención <em>al silicio</em></h1>
+      <p class="lede">
+        Aprende <b>ensamblador x86_64</b> e <b>ingeniería inversa</b> descendiendo por todas las capas
+        de la computación: desde el lenguaje natural y Python/R hasta el compilador, los registros
+        y los <b>bytes reales</b> que decodifica la CPU.
+      </p>
+      <p class="live-opcode">
+        Bloque 01 · aritmética real verificada en Linux x86_64 ·
+        <b>48 89 f8 48 01 f0 c3</b> (7 bytes = <code>add_i64</code>)
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="emulator.html?prog=add">Abrir el mini-emulador →</a>
+        <a class="btn btn-ghost" href="#niveles">Explorar los 6 niveles</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="niveles">
+    <div class="band-head">
+      <div class="eyebrow">Escalera de abstracción interactiva</div>
+      <h2>El mismo problema visto en las 6 capas</h2>
+      <p>
+        Selecciona cualquiera de los 4 programas base (o el truco <code>lea</code> de <code>gcc -O2</code>)
+        y compara cómo se transforma desde la intención humana hasta los bits exactos en <code>.text</code>.
+      </p>
+    </div>
+
+    <div class="ladder-controls">
+      <div class="pills" id="progPills" role="tablist" aria-label="Seleccionar programa"></div>
+      <a class="btn btn-gold" id="openInEmu" href="emulator.html?prog=add">Ejecutar paso a paso →</a>
+    </div>
+
+    <div class="ladder-grid">
+      <article class="level-card">
+        <div class="level-head">
+          <span class="level-badge">Nivel 0 · IA / Intención</span>
+        </div>
+        <h3>Contrato y oráculo</h3>
+        <p class="level-desc">Define <em>qué</em> queremos y los 17 casos de prueba que todas las capas inferiores deben cumplir.</p>
+        <pre class="code" id="lvl0"></pre>
+      </article>
+
+      <article class="level-card">
+        <div class="level-head">
+          <span class="level-badge">Nivel 1 · Interpretado</span>
+          <div class="sub-tabs" id="lvl1Tabs">
+            <button class="sub-tab active" data-lang="python">Python</button>
+            <button class="sub-tab" data-lang="r">R</button>
+          </div>
+        </div>
+        <h3>Máquina virtual y bytecode</h3>
+        <p class="level-desc">Tipos dinámicos y objetos en memoria; el intérprete evalúa instrucciones virtuales.</p>
+        <pre class="code" id="lvl1"></pre>
+      </article>
+
+      <article class="level-card">
+        <div class="level-head">
+          <span class="level-badge">Nivel 2 · Compilado</span>
+        </div>
+        <h3>C (tipos fijos y ABI)</h3>
+        <p class="level-desc">Cada <code>int64_t</code> vive en un registro de 64 bits: <code>rdi = a</code>, <code>rsi = b</code>, retorno en <code>rax</code>.</p>
+        <pre class="code" id="lvl2"></pre>
+      </article>
+
+      <article class="level-card">
+        <div class="level-head">
+          <span class="level-badge">Nivel 3 · Compilador GCC</span>
+          <div class="sub-tabs" id="lvl3Tabs">
+            <button class="sub-tab active" data-opt="gccO2">-O2</button>
+            <button class="sub-tab" data-opt="gccO0">-O0</button>
+          </div>
+        </div>
+        <h3>Traducción y optimización</h3>
+        <p class="level-desc">Compara cómo <code>-O0</code> guarda todo en la pila mientras <code>-O2</code> opera directo en registros.</p>
+        <pre class="code" id="lvl3"></pre>
+      </article>
+
+      <article class="level-card">
+        <div class="level-head">
+          <span class="level-badge">Nivel 4 · Ensamblador</span>
+        </div>
+        <h3>x86_64 (sintaxis Intel)</h3>
+        <p class="level-desc">Instrucciones simbólicas 1-a-1 con el hardware: registros, flags y pila.</p>
+        <pre class="code" id="lvl4"></pre>
+      </article>
+
+      <article class="level-card">
+        <div class="level-head">
+          <span class="level-badge">Nivel 5 · Código máquina</span>
+          <span class="mono" style="font-size:12px;color:var(--dim)" id="byteCount"></span>
+        </div>
+        <h3>Bytes reales en .text</h3>
+        <p class="level-desc" id="lvl5Note"></p>
+        <div class="byte-strip" id="byteStrip"></div>
+        <div class="bin-line" id="binLine"></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="band" id="programas">
+    <div class="band-head">
+      <div class="eyebrow">Bloque 01 · Práctica guiada</div>
+      <h2>Cuatro programas para dominar los fundamentos</h2>
+      <p>
+        Cada tarjeta abre el mini-emulador x86_64 con los bytes reales del programa listos para ejecutar instrucción por instrucción.
+      </p>
+    </div>
+
+    <div class="sim-grid" id="simGrid"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <b>learning-assembler</b> · alrobles Factory · Construido en HTML, CSS y JavaScript puro (sin librerías, 100% offline).
+</footer>
+
+<script type="module">
+  import { PROGRAMS, disassembleAll, fmtHex8, fmtBin8 } from "./js/x86_emu.js";
+
+  let currentKey = "add";
+  let currentLang = "python";
+  let currentOpt = "gccO2";
+
+  const progPills = document.getElementById("progPills");
+  const openInEmu = document.getElementById("openInEmu");
+  const simGrid = document.getElementById("simGrid");
+
+  function renderPills() {
+    progPills.innerHTML = "";
+    for (const [key, prog] of Object.entries(PROGRAMS)) {
+      const btn = document.createElement("button");
+      btn.className = "pill-btn" + (key === currentKey ? " active" : "");
+      btn.textContent = prog.title;
+      btn.addEventListener("click", () => {
+        currentKey = key;
+        renderPills();
+        renderLevels();
+      });
+      progPills.appendChild(btn);
+    }
+  }
+
+  function renderLevels() {
+    const p = PROGRAMS[currentKey];
+    openInEmu.href = `emulator.html?prog=${encodeURIComponent(currentKey)}`;
+    document.getElementById("lvl0").textContent = p.levels.intent;
+    document.getElementById("lvl1").textContent = p.levels[currentLang];
+    document.getElementById("lvl2").textContent = p.levels.c;
+    document.getElementById("lvl3").textContent = p.levels[currentOpt];
+    document.getElementById("lvl4").textContent = p.levels.asm;
+    document.getElementById("lvl5Note").textContent = p.note;
+    document.getElementById("byteCount").textContent = `${p.bytes.length} bytes`;
+
+    const strip = document.getElementById("byteStrip");
+    strip.innerHTML = "";
+    const insList = disassembleAll(p.bytes);
+    for (const ins of insList) {
+      for (const part of ins.parts) {
+        const chip = document.createElement("div");
+        chip.className = `byte-chip ${part.role}`;
+        chip.title = `${ins.mnemonic} — ${part.label} (${fmtBin8(part.byte)})`;
+        chip.innerHTML = `<span class="hex">${fmtHex8(part.byte)}</span><span class="role">${part.label}</span>`;
+        strip.appendChild(chip);
+      }
+    }
+    document.getElementById("binLine").textContent = p.bytes.map(fmtBin8).join(" ");
+  }
+
+  function renderCards() {
+    simGrid.innerHTML = "";
+    for (const [key, prog] of Object.entries(PROGRAMS)) {
+      const hex = prog.bytes.map(fmtHex8).join(" ");
+      const card = document.createElement("article");
+      card.className = "sim-card";
+      card.innerHTML = `
+        <span class="sim-tag">${prog.bytes.length} bytes · ${prog.expr}</span>
+        <h3>${prog.title}</h3>
+        <p>${prog.note}</p>
+        <div class="sim-hex">${hex}</div>
+        <a class="btn btn-ghost" href="emulator.html?prog=${encodeURIComponent(key)}">Abrir en emulador →</a>
+      `;
+      simGrid.appendChild(card);
+    }
+  }
+
+  document.getElementById("lvl1Tabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-lang]");
+    if (!btn) return;
+    currentLang = btn.dataset.lang;
+    for (const b of e.currentTarget.querySelectorAll("button")) b.classList.toggle("active", b === btn);
+    renderLevels();
+  });
+
+  document.getElementById("lvl3Tabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-opt]");
+    if (!btn) return;
+    currentOpt = btn.dataset.opt;
+    for (const b of e.currentTarget.querySelectorAll("button")) b.classList.toggle("active", b === btn);
+    renderLevels();
+  });
+
+  // Fondo sutil de bits y opcodes en el héroe (respeta prefers-reduced-motion)
+  const canvas = document.getElementById("heroCanvas");
+  const ctx = canvas.getContext("2d");
+  const tokens = ["48 89 f8", "48 01 f0", "48 29 f0", "48 0f af c6", "48 99", "48 f7 fe", "48 8d 04 37", "c3", "01001000", "11110000", "rax", "rdi", "rsi", "rdx"];
+  const particles = Array.from({ length: 28 }, (_, i) => ({
+    x: Math.random(),
+    y: Math.random(),
+    vy: 0.00025 + Math.random() * 0.00045,
+    text: tokens[i % tokens.length],
+    color: i % 5 === 0 ? "#f0c000" : i % 3 === 0 ? "#4dabf7" : "#7f8896",
+    alpha: 0.14 + Math.random() * 0.22,
+  }));
+
+  function resize() {
+    canvas.width = canvas.clientWidth * devicePixelRatio;
+    canvas.height = canvas.clientHeight * devicePixelRatio;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function draw() {
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = `${12 * devicePixelRatio}px ui-monospace, Menlo, monospace`;
+    for (const p of particles) {
+      if (!reduced) {
+        p.y -= p.vy;
+        if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
+      }
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x * w, p.y * h);
+    }
+    if (!reduced) requestAnimationFrame(draw);
+  }
+  draw();
+
+  renderPills();
+  renderLevels();
+  renderCards();
+</script>
+</body>
+</html>
