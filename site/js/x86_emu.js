@@ -8,6 +8,8 @@
 
 const MASK64 = (1n << 64n) - 1n;
 const SIGN64 = 1n << 63n;
+const I64_MIN = -(1n << 63n);
+const I64_MAX = (1n << 63n) - 1n;
 
 export const REG_NAMES = ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi"];
 
@@ -44,7 +46,7 @@ export const PROGRAMS = {
     bytes: [0x48, 0x89, 0xf8, 0x48, 0x01, 0xf0, 0xc3],
     defaultA: 2,
     defaultB: 3,
-    note: "Dos instrucciones aritméticas (mov + add) que modifican RFLAGS.",
+    note: "Dos instrucciones (mov + add): mov no toca RFLAGS; solo add actualiza las banderas.",
     levels: {
       intent: "add_i64(a, b) -> a + b\nEnteros con signo de 64 bits (complemento a dos).",
       python: "def add_i64(a: int, b: int) -> int:\n    return a + b\n\n# CPython bytecode:\n# LOAD_FAST 0 (a)\n# LOAD_FAST 1 (b)\n# BINARY_OP 0 (+)\n# RETURN_VALUE",
@@ -114,7 +116,12 @@ export const PROGRAMS = {
       gccO2: "endbr64\nmov  rax, rdi\ncqo\nidiv rsi\nret",
       asm: "div_i64:\n    mov  rax, rdi  ; dividendo 'a' en rax\n    cqo            ; extiende signo de rax -> rdx:rax (128b)\n    idiv rsi       ; rax = cociente, rdx = residuo\n    ret            ; devuelve cociente en rax",
     },
-    expected: (a, b) => (toI64(b) === 0n ? null : toI64(a) / toI64(b)),
+    expected: (a, b) => {
+      const aS = toI64(a);
+      const bS = toI64(b);
+      if (bS === 0n || (aS === I64_MIN && bS === -1n)) return null;
+      return aS / bS;
+    },
   },
   add_lea: {
     id: "add_lea",
@@ -364,12 +371,52 @@ export class MiniCPU {
       rip: 0n,
     };
     this.flags = { ZF: 0, SF: 0, OF: 0, CF: 0 };
+    this.flagReasons = {
+      ZF: "Estado inicial (0)",
+      SF: "Estado inicial (0)",
+      OF: "Estado inicial (0)",
+      CF: "Estado inicial (0)",
+    };
     this.halted = false;
     this.fault = null;
     this.stepCount = 0;
     this.lastChanged = new Set(["rdi", "rsi"]);
     this.lastInstruction = null;
     this.trace = [];
+    this.history = [];
+  }
+
+  snapshot() {
+    return {
+      regs: { ...this.regs },
+      flags: { ...this.flags },
+      flagReasons: { ...this.flagReasons },
+      halted: this.halted,
+      fault: this.fault,
+      stepCount: this.stepCount,
+      lastChanged: new Set(this.lastChanged),
+      lastInstruction: this.lastInstruction,
+      traceLen: this.trace.length,
+    };
+  }
+
+  canStepBack() {
+    return this.history.length > 0;
+  }
+
+  stepBack() {
+    if (!this.history.length) return false;
+    const prev = this.history.pop();
+    this.regs = prev.regs;
+    this.flags = prev.flags;
+    this.flagReasons = prev.flagReasons;
+    this.halted = prev.halted;
+    this.fault = prev.fault;
+    this.stepCount = prev.stepCount;
+    this.lastChanged = prev.lastChanged;
+    this.lastInstruction = prev.lastInstruction;
+    this.trace.length = prev.traceLen;
+    return true;
   }
 
   peekInstruction() {
@@ -385,6 +432,7 @@ export class MiniCPU {
       return null;
     }
 
+    this.history.push(this.snapshot());
     const changed = new Set();
     const nextRip = this.regs.rip + BigInt(ins.length);
 
@@ -406,6 +454,12 @@ export class MiniCPU {
       this.flags.SF = resS < 0n ? 1 : 0;
       this.flags.CF = sumU > MASK64 ? 1 : 0;
       this.flags.OF = (aS > 0n && bS > 0n && resS < 0n) || (aS < 0n && bS < 0n && resS >= 0n) ? 1 : 0;
+      this.flagReasons = {
+        ZF: this.flags.ZF ? "Resultado igual a 0" : "Resultado distinto de 0",
+        SF: this.flags.SF ? "Bit de signo (bit 63) = 1 (negativo)" : "Bit de signo (bit 63) = 0",
+        CF: this.flags.CF ? "Acarreo al salir del bit 63 (suma sin signo >= 2^64)" : "Sin acarreo fuera del bit 63",
+        OF: this.flags.OF ? "Desbordamiento con signo (cambió el signo esperado)" : "Sin desbordamiento con signo",
+      };
       changed.add(ins.dst);
       this.regs.rip = nextRip;
       changed.add("rip");
@@ -421,6 +475,12 @@ export class MiniCPU {
       this.flags.SF = resS < 0n ? 1 : 0;
       this.flags.CF = aU < bU ? 1 : 0;
       this.flags.OF = (aS >= 0n && bS < 0n && resS < 0n) || (aS < 0n && bS >= 0n && resS >= 0n) ? 1 : 0;
+      this.flagReasons = {
+        ZF: this.flags.ZF ? "a == b → resultado 0" : "Resultado distinto de 0",
+        SF: this.flags.SF ? "Bit de signo (bit 63) = 1 (negativo)" : "Bit de signo (bit 63) = 0",
+        CF: this.flags.CF ? "Préstamo (borrow): a < b sin signo" : "Sin préstamo (a >= b sin signo)",
+        OF: this.flags.OF ? "Desbordamiento con signo en resta" : "Sin desbordamiento con signo",
+      };
       changed.add(ins.dst);
       this.regs.rip = nextRip;
       changed.add("rip");
@@ -434,8 +494,14 @@ export class MiniCPU {
       const overflow = full !== resS ? 1 : 0;
       this.flags.OF = overflow;
       this.flags.CF = overflow;
-      this.flags.SF = resS < 0n ? 1 : 0;
-      this.flags.ZF = resU === 0n ? 1 : 0;
+      this.flags.SF = null;
+      this.flags.ZF = null;
+      this.flagReasons = {
+        ZF: "Indefinida por arquitectura x86_64 tras imul",
+        SF: "Indefinida por arquitectura x86_64 tras imul",
+        CF: overflow ? "El producto excede 64 bits con signo" : "El producto cabe en 64 bits con signo",
+        OF: overflow ? "El producto excede 64 bits con signo" : "El producto cabe en 64 bits con signo",
+      };
       changed.add(ins.dst);
       this.regs.rip = nextRip;
       changed.add("rip");
@@ -459,9 +525,23 @@ export class MiniCPU {
       const lo = this.regs.rax;
       const dividend128 = (hi << 64n) | lo;
       const q = dividend128 / divisor; // BigInt trunca hacia cero, igual que idiv
+      if (q < I64_MIN || q > I64_MAX) {
+        this.fault = "#DE (Divide Error / SIGFPE): cociente fuera de rango de int64_t (ej. INT64_MIN / -1).";
+        this.halted = true;
+        this.lastInstruction = ins;
+        this.lastChanged = changed;
+        return ins;
+      }
       const r = dividend128 % divisor;
       this.regs.rax = toU64(q);
       this.regs.rdx = toU64(r);
+      this.flags = { ZF: null, SF: null, OF: null, CF: null };
+      this.flagReasons = {
+        ZF: "Indefinida por arquitectura x86_64 tras idiv",
+        SF: "Indefinida por arquitectura x86_64 tras idiv",
+        OF: "Indefinida por arquitectura x86_64 tras idiv",
+        CF: "Indefinida por arquitectura x86_64 tras idiv",
+      };
       changed.add("rax");
       changed.add("rdx");
       this.regs.rip = nextRip;
