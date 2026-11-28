@@ -50,6 +50,13 @@ Cada práctica sigue el mismo algoritmo pequeño (por ejemplo: suma de arreglo, 
 ## Herramientas base (Linux x86_64)
 
 - **Compilación y ensamblado**: `gcc`, `as` (GNU Assembler con `.intel_syntax noprefix`), `ld`
-- **Inspección y depuración**: `objdump -d -M intel`, `gdb`, `readelf`
+- **Inspección y depuración**: `objdump -d -M intel`, `objcopy`, `readelf`, `gdb`
 - **Rendimiento**: `perf`
 - **Alto nivel**: `python3`, `Rscript`
+
+## Hoja de ruta
+
+1. **Bloque 1 — Aritmética básica (`01-arithmetic`)**: 4 programas (`add`, `sub`, `mul`, `div`) recorriendo los 6 niveles hasta los bytes reales en hex y binario.
+2. **Bloque 2 — Control de flujo y memoria**: condicionales, bucles, arreglos y pila.
+3. **Bloque 3 — Mini-emulador**: construir un emulador didáctico que decodifique y ejecute instrucciones paso a paso (registros, flags, memoria).
+4. **Bloque 4 — Visualizador web**: interfaz interactiva para ver el descenso entre capas, registros, flags y bytes en vivo.

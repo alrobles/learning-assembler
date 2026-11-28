@@ -1,0 +1,27 @@
+{
+  "add": [
+    {"a": 2, "b": 3, "expected": 5},
+    {"a": -10, "b": 4, "expected": -6},
+    {"a": 0, "b": 0, "expected": 0},
+    {"a": 1000000000, "b": 2000000000, "expected": 3000000000}
+  ],
+  "sub": [
+    {"a": 10, "b": 3, "expected": 7},
+    {"a": 3, "b": 10, "expected": -7},
+    {"a": -5, "b": -5, "expected": 0},
+    {"a": 100, "b": -25, "expected": 125}
+  ],
+  "mul": [
+    {"a": 6, "b": 7, "expected": 42},
+    {"a": -6, "b": 7, "expected": -42},
+    {"a": -6, "b": -7, "expected": 42},
+    {"a": 123456, "b": 0, "expected": 0}
+  ],
+  "div": [
+    {"a": 20, "b": 4, "expected": 5},
+    {"a": 7, "b": 2, "expected": 3},
+    {"a": -7, "b": 2, "expected": -3},
+    {"a": 7, "b": -2, "expected": -3},
+    {"a": -7, "b": -2, "expected": 3}
+  ]
+}
