@@ -1,0 +1,30 @@
+# Build & binary artifacts
+*.o
+*.out
+*.elf
+*.bin
+*.so
+*.a
+build/
+dist/
+target/
+
+# Compiler dumps (temporary)
+*.gimple
+*.ssa
+*.rtl
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# R
+.Rhistory
+.RData
+.Rproj.user
+
+# Editors & OS
+.DS_Store
+*.swp
+*~
