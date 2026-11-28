@@ -197,10 +197,63 @@
   .reg-row.changed {
     border-color: var(--gold);
     background: rgba(240, 192, 0, 0.09);
+    animation: regPulse 0.45s ease-out;
   }
-  .reg-name { font-weight: 700; color: var(--blue); font-size: 13.5px; }
+  .reg-name { font-weight: 700; color: var(--tok-reg); font-size: 13.5px; }
   .reg-dec { font-size: 14px; color: var(--fg); font-weight: 600; }
   .reg-hex { font-size: 12px; color: var(--dim); }
+
+  /* Diagrama SVG de bus / ALU */
+  .alu-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #070a10;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .alu-node rect { fill: #0d131d; stroke: #30363d; stroke-width: 1.4; transition: stroke 0.2s, fill 0.2s; }
+  .alu-node.active rect { stroke: #f0c000; fill: rgba(240, 192, 0, 0.12); }
+  .alu-node.src rect { stroke: #4dabf7; fill: rgba(77, 171, 247, 0.1); }
+  .alu-wire { stroke: #252d38; stroke-width: 1.8; fill: none; transition: stroke 0.2s; }
+  .alu-wire.active { stroke: #f0c000; stroke-width: 2.3; }
+  .alu-wire.src { stroke: #4dabf7; stroke-width: 2.1; }
+  .alu-lbl { font-family: var(--mono); font-size: 11px; fill: #9aa4b0; }
+  .alu-val { font-family: var(--mono); font-size: 12px; fill: #e6edf3; font-weight: 700; }
+
+  /* Tira compacta de 64 bits de RAX */
+  .bits64-wrap {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #070a10;
+    border: 1px solid var(--line);
+  }
+  .bits64-head {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+  .bits64-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+  }
+  .bit-byte {
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: #0c111a;
+    border: 1px solid #1d2430;
+    color: var(--dim);
+  }
+  .bit-byte .b1 { color: var(--cyan); font-weight: 700; }
+  .bit-byte .bsign { color: var(--red); font-weight: 700; text-decoration: underline; }
 
   /* RFLAGS */
   .flags-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -352,10 +405,63 @@
     <div class="col">
       <section class="panel">
         <h2 class="section-title">
+          Flujo de datos en la CPU (ALU)
+          <span class="sub mono" id="aluOpTag">esperando</span>
+        </h2>
+        <svg class="alu-svg" viewBox="0 0 540 148" aria-label="Diagrama de flujo de registros hacia la ALU">
+          <!-- Cables -->
+          <path id="wireRdi" class="alu-wire" d="M 122 42 L 210 56"/>
+          <path id="wireRsi" class="alu-wire" d="M 122 106 L 210 92"/>
+          <path id="wireRax" class="alu-wire" d="M 330 62 L 418 42"/>
+          <path id="wireRdx" class="alu-wire" d="M 330 86 L 418 106"/>
+
+          <!-- Entradas -->
+          <g id="nodeRdi" class="alu-node">
+            <rect x="14" y="20" width="108" height="44" rx="8"/>
+            <text x="24" y="37" class="alu-lbl">rdi (a)</text>
+            <text id="svgRdi" x="24" y="54" class="alu-val">0</text>
+          </g>
+          <g id="nodeRsi" class="alu-node">
+            <rect x="14" y="84" width="108" height="44" rx="8"/>
+            <text x="24" y="101" class="alu-lbl">rsi (b)</text>
+            <text id="svgRsi" x="24" y="118" class="alu-val">0</text>
+          </g>
+
+          <!-- ALU -->
+          <g id="nodeAlu" class="alu-node">
+            <rect x="210" y="34" width="120" height="80" rx="12"/>
+            <text x="270" y="57" text-anchor="middle" class="alu-lbl">ALU x86_64</text>
+            <text id="svgAluOp" x="270" y="84" text-anchor="middle" style="font-family:var(--mono);font-size:18px;font-weight:700;fill:#f0c000">IDLE</text>
+            <text id="svgAluSub" x="270" y="103" text-anchor="middle" class="alu-lbl">64-bit</text>
+          </g>
+
+          <!-- Salidas -->
+          <g id="nodeRax" class="alu-node">
+            <rect x="418" y="20" width="108" height="44" rx="8"/>
+            <text x="428" y="37" class="alu-lbl">rax (ret)</text>
+            <text id="svgRax" x="428" y="54" class="alu-val">0</text>
+          </g>
+          <g id="nodeRdx" class="alu-node">
+            <rect x="418" y="84" width="108" height="44" rx="8"/>
+            <text x="428" y="101" class="alu-lbl">rdx (hi/rem)</text>
+            <text id="svgRdx" x="428" y="118" class="alu-val">0</text>
+          </g>
+        </svg>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">
           Registros x86_64 (64-bit)
           <span class="sub mono" id="stepCounter">Paso 0</span>
         </h2>
         <div class="reg-list" id="regList"></div>
+        <div class="bits64-wrap">
+          <div class="bits64-head">
+            <span>rax en binario (64 bits · bit 63 = signo)</span>
+            <span id="raxSignTag">signo +</span>
+          </div>
+          <div class="bits64-grid" id="raxBits64"></div>
+        </div>
       </section>
 
       <section class="panel">
@@ -382,11 +488,13 @@
     REG_NAMES,
     MiniCPU,
     disassembleAll,
+    toU64,
     toI64,
     fmtHex64,
     fmtHex8,
     fmtBin8,
   } from "./js/x86_emu.js";
+  import { highlightCode } from "./js/highlight.js";
 
   const params = new URLSearchParams(window.location.search);
   let currentKey = PROGRAMS[params.get("prog")] ? params.get("prog") : "add";
@@ -481,7 +589,7 @@
         <span class="asm-ptr">${isCur ? "▶" : ""}</span>
         <span class="asm-off">+${ins.offset}</span>
         <span class="asm-bytes">${ins.raw.map(fmtHex8).join(" ")}</span>
-        <span class="asm-mnem">${blindRE ? "??? (oculto en modo RE)" : ins.mnemonic}</span>
+        <span class="asm-mnem">${blindRE ? "<span class='tok-com'>??? (oculto en modo RE)</span>" : highlightCode(ins.mnemonic, "asm")}</span>
       `;
       asmList.appendChild(row);
     }
@@ -542,6 +650,58 @@
         <span class="reg-hex">${fmtHex64(val)}</span>
       `;
       regList.appendChild(row);
+    }
+
+    // 4b. Diagrama SVG de flujo de datos (ALU)
+    const fmtShort = (v) => {
+      const s = toI64(v).toString();
+      return s.length > 10 ? s.slice(0, 9) + "…" : s;
+    };
+    document.getElementById("svgRdi").textContent = fmtShort(cpu.regs.rdi);
+    document.getElementById("svgRsi").textContent = fmtShort(cpu.regs.rsi);
+    document.getElementById("svgRax").textContent = fmtShort(cpu.regs.rax);
+    document.getElementById("svgRdx").textContent = fmtShort(cpu.regs.rdx);
+
+    const lastIns = cpu.lastInstruction;
+    const aluSymbols = { mov: "MOV", add: "ADD (+)", sub: "SUB (−)", imul: "IMUL (×)", cqo: "CQO", idiv: "IDIV (÷)", lea: "LEA (+)", ret: "RET" };
+    const opLabel = blindRE && lastIns ? "OP ???" : lastIns ? (aluSymbols[lastIns.kind] || lastIns.kind.toUpperCase()) : "LISTO";
+    document.getElementById("svgAluOp").textContent = opLabel;
+    document.getElementById("aluOpTag").textContent = lastIns ? (blindRE ? "ejecutado" : lastIns.mnemonic) : "esperando";
+    document.getElementById("svgAluSub").textContent = cpu.fault ? "#DE FAULT" : cpu.halted ? "retornado" : "64-bit";
+
+    const setClass = (id, base, mod) => { document.getElementById(id).setAttribute("class", mod ? `${base} ${mod}` : base); };
+    const usesRdi = lastIns && (lastIns.src === "rdi" || lastIns.base === "rdi");
+    const usesRsi = lastIns && (lastIns.src === "rsi" || lastIns.index === "rsi");
+    setClass("nodeRdi", "alu-node", usesRdi ? "src" : "");
+    setClass("wireRdi", "alu-wire", usesRdi ? "src" : "");
+    setClass("nodeRsi", "alu-node", usesRsi ? "src" : "");
+    setClass("wireRsi", "alu-wire", usesRsi ? "src" : "");
+    setClass("nodeAlu", "alu-node", lastIns ? "active" : "");
+    setClass("nodeRax", "alu-node", cpu.lastChanged.has("rax") ? "active" : "");
+    setClass("wireRax", "alu-wire", cpu.lastChanged.has("rax") ? "active" : "");
+    setClass("nodeRdx", "alu-node", cpu.lastChanged.has("rdx") ? "active" : "");
+    setClass("wireRdx", "alu-wire", cpu.lastChanged.has("rdx") ? "active" : "");
+
+    // 4c. Vista binaria 64-bit de RAX
+    const raxBin = toU64(cpu.regs.rax).toString(2).padStart(64, "0");
+    const isNeg = raxBin[0] === "1";
+    document.getElementById("raxSignTag").textContent = isNeg ? "bit 63 = 1 (negativo)" : "bit 63 = 0 (no negativo)";
+    document.getElementById("raxSignTag").style.color = isNeg ? "var(--red)" : "var(--green)";
+    const bitsWrap = document.getElementById("raxBits64");
+    bitsWrap.innerHTML = "";
+    for (let i = 0; i < 64; i += 8) {
+      const chunk = raxBin.slice(i, i + 8);
+      const span = document.createElement("span");
+      span.className = "bit-byte";
+      let html = "";
+      for (let j = 0; j < 8; j++) {
+        const ch = chunk[j];
+        if (i === 0 && j === 0 && ch === "1") html += `<span class="bsign">1</span>`;
+        else if (ch === "1") html += `<span class="b1">1</span>`;
+        else html += "0";
+      }
+      span.innerHTML = html;
+      bitsWrap.appendChild(span);
     }
 
     // 5. RFLAGS

@@ -85,16 +85,30 @@
     gap: 16px;
   }
   .level-card {
-    background: var(--surface);
+    position: relative;
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
     border: 1px solid var(--line);
+    border-top: 2px solid var(--lvl-accent, var(--gold));
     border-radius: var(--radius);
     padding: 18px;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    transition: border-color var(--t-fast);
+    transition: border-color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
   }
-  .level-card:hover { border-color: var(--line2); }
+  .level-card:hover {
+    border-color: var(--line2);
+    border-top-color: var(--lvl-accent, var(--gold));
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -20px var(--lvl-accent, var(--gold));
+  }
+  .level-card.l0 { --lvl-accent: var(--gold); }
+  .level-card.l1 { --lvl-accent: var(--green); }
+  .level-card.l2 { --lvl-accent: var(--blue); }
+  .level-card.l3 { --lvl-accent: var(--purple); }
+  .level-card.l4 { --lvl-accent: var(--orange); }
+  .level-card.l5 { --lvl-accent: var(--red); }
+
   .level-head {
     display: flex;
     align-items: center;
@@ -106,11 +120,22 @@
     font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 3px 9px;
+    padding: 3px 10px;
     border-radius: var(--pill);
-    border: 1px solid var(--hair);
+    border: 1px solid color-mix(in srgb, var(--lvl-accent) 40%, transparent);
+    color: var(--lvl-accent);
+    background: color-mix(in srgb, var(--lvl-accent) 10%, transparent);
+  }
+  .bin-octet {
+    display: inline-block;
+    padding: 2px 5px;
+    border-radius: 4px;
+    margin: 2px 3px 2px 0;
+    transition: background var(--t-fast), color var(--t-fast);
+  }
+  .bin-octet.hl {
+    background: rgba(240, 192, 0, 0.22);
     color: var(--gold);
-    background: rgba(240, 192, 0, 0.06);
   }
   .level-card h3 {
     margin: 0;
@@ -256,7 +281,7 @@
     </div>
 
     <div class="ladder-grid">
-      <article class="level-card">
+      <article class="level-card l0">
         <div class="level-head">
           <span class="level-badge">Nivel 0 · IA / Intención</span>
         </div>
@@ -265,7 +290,7 @@
         <pre class="code" id="lvl0"></pre>
       </article>
 
-      <article class="level-card">
+      <article class="level-card l1">
         <div class="level-head">
           <span class="level-badge">Nivel 1 · Interpretado</span>
           <div class="sub-tabs" id="lvl1Tabs">
@@ -278,7 +303,7 @@
         <pre class="code" id="lvl1"></pre>
       </article>
 
-      <article class="level-card">
+      <article class="level-card l2">
         <div class="level-head">
           <span class="level-badge">Nivel 2 · Compilado</span>
         </div>
@@ -287,7 +312,7 @@
         <pre class="code" id="lvl2"></pre>
       </article>
 
-      <article class="level-card">
+      <article class="level-card l3">
         <div class="level-head">
           <span class="level-badge">Nivel 3 · Compilador GCC</span>
           <div class="sub-tabs" id="lvl3Tabs">
@@ -300,7 +325,7 @@
         <pre class="code" id="lvl3"></pre>
       </article>
 
-      <article class="level-card">
+      <article class="level-card l4">
         <div class="level-head">
           <span class="level-badge">Nivel 4 · Ensamblador</span>
         </div>
@@ -309,7 +334,7 @@
         <pre class="code" id="lvl4"></pre>
       </article>
 
-      <article class="level-card">
+      <article class="level-card l5">
         <div class="level-head">
           <span class="level-badge">Nivel 5 · Código máquina</span>
           <span class="mono" style="font-size:12px;color:var(--dim)" id="byteCount"></span>
@@ -341,6 +366,7 @@
 
 <script type="module">
   import { PROGRAMS, disassembleAll, fmtHex8, fmtBin8 } from "./js/x86_emu.js";
+  import { highlightCode } from "./js/highlight.js";
 
   let currentKey = "add";
   let currentLang = "python";
@@ -368,27 +394,42 @@
   function renderLevels() {
     const p = PROGRAMS[currentKey];
     openInEmu.href = `emulator.html?prog=${encodeURIComponent(currentKey)}`;
-    document.getElementById("lvl0").textContent = p.levels.intent;
-    document.getElementById("lvl1").textContent = p.levels[currentLang];
-    document.getElementById("lvl2").textContent = p.levels.c;
-    document.getElementById("lvl3").textContent = p.levels[currentOpt];
-    document.getElementById("lvl4").textContent = p.levels.asm;
+    document.getElementById("lvl0").innerHTML = highlightCode(p.levels.intent, "spec");
+    document.getElementById("lvl1").innerHTML = highlightCode(p.levels[currentLang], currentLang);
+    document.getElementById("lvl2").innerHTML = highlightCode(p.levels.c, "c");
+    document.getElementById("lvl3").innerHTML = highlightCode(p.levels[currentOpt], "asm");
+    document.getElementById("lvl4").innerHTML = highlightCode(p.levels.asm, "asm");
     document.getElementById("lvl5Note").textContent = p.note;
     document.getElementById("byteCount").textContent = `${p.bytes.length} bytes`;
 
     const strip = document.getElementById("byteStrip");
+    const binLine = document.getElementById("binLine");
     strip.innerHTML = "";
+    binLine.innerHTML = "";
+
+    const octets = p.bytes.map((b, idx) => {
+      const span = document.createElement("span");
+      span.className = "bin-octet";
+      span.dataset.idx = idx;
+      span.textContent = fmtBin8(b);
+      binLine.appendChild(span);
+      return span;
+    });
+
     const insList = disassembleAll(p.bytes);
+    let bIdx = 0;
     for (const ins of insList) {
       for (const part of ins.parts) {
+        const idx = bIdx++;
         const chip = document.createElement("div");
         chip.className = `byte-chip ${part.role}`;
         chip.title = `${ins.mnemonic} — ${part.label} (${fmtBin8(part.byte)})`;
         chip.innerHTML = `<span class="hex">${fmtHex8(part.byte)}</span><span class="role">${part.label}</span>`;
+        chip.addEventListener("mouseenter", () => octets[idx]?.classList.add("hl"));
+        chip.addEventListener("mouseleave", () => octets[idx]?.classList.remove("hl"));
         strip.appendChild(chip);
       }
     }
-    document.getElementById("binLine").textContent = p.bytes.map(fmtBin8).join(" ");
   }
 
   function renderCards() {
