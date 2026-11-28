@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retos de Ingeniería Inversa · Dentro del silicio</title>
+<meta name="description" content="Zona dedicada a retos interactivos de ingeniería inversa x86_64: deduce qué hace un programa oculto probando entradas y analizando sus bytes y banderas.">
+<meta name="theme-color" content="#060e10">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  main.re-wrap {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 28px 22px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .re-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+  }
+  .re-head h1 { font-size: clamp(1.7rem, 3.6vw, 2.4rem); margin: 0 0 6px; }
+  .re-head p { margin: 0; color: var(--muted); max-width: 680px; }
+
+  .score-pill {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--mint) 40%, transparent);
+    padding: 8px 14px;
+    border-radius: 8px;
+  }
+
+  .missions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 860px) { .missions-grid { grid-template-columns: 1fr; } }
+
+  .mission-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color var(--t-fast), transform var(--t-fast);
+  }
+  .mission-card:hover { border-color: var(--mint); transform: translateY(-2px); }
+  .mission-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .mission-top { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 11px; }
+  .mission-lvl { color: var(--gold); text-transform: uppercase; letter-spacing: 0.08em; }
+  .mission-done { color: var(--mint); font-weight: 700; }
+  .mission-card h3 { margin: 0; font-size: 16px; }
+  .mission-card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+  .arena {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 920px) { .arena { grid-template-columns: 1fr; } }
+
+  .probe-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .probe-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line2);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .probe-field label { color: var(--mint); font-weight: 700; }
+  .probe-field input {
+    width: 110px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 4px 8px;
+    color: #eaf4f4;
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+  }
+
+  .byte-strip { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+  .obs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .obs-card {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+  }
+  .obs-card .k { font-size: 11px; color: var(--dim); text-transform: uppercase; }
+  .obs-card .v { font-size: 16px; font-weight: 700; color: var(--fg); margin-top: 2px; }
+  .obs-card .h { font-size: 11px; color: var(--gold); }
+
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .feedback {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--line2);
+    background: var(--surface-2);
+    font-size: 14px;
+  }
+  .feedback.ok { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 12%, var(--surface-2)); }
+  .feedback.err { border-color: var(--red); background: color-mix(in srgb, var(--red) 12%, var(--surface-2)); }
+
+  .reveal-box { margin-top: 14px; }
+  .probe-log {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .probe-log div {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#071013" stroke="#27444d"/>
+      <rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#f59e0b"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <b>Dentro del <em>silicio</em></b>
+    <span>Retos RE</span>
+  </a>
+  <span class="chip">Ingeniería Inversa · Caja Negra</span>
+  <nav class="top-nav">
+    <a href="index.html">6 Niveles</a>
+    <a href="emulator.html">La Máquina</a>
+    <a href="challenges.html" class="active">Retos RE</a>
+    <a href="index.html#glosario">Glosario</a>
+    <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
+  </nav>
+</header>
+
+<main class="re-wrap">
+  <div class="re-head">
+    <div>
+      <div class="eyebrow">Detective del silicio</div>
+      <h1>Retos de Ingeniería Inversa</h1>
+      <p>
+        Aquí el nombre de la función está oculto. Elige tus propias entradas <code>a</code> y <code>b</code>,
+        observa qué devuelve la CPU en <code>rax</code>, <code>rdx</code> y <code>RFLAGS</code>, examina los bytes
+        en hexadecimal y deduce qué instrucción se esconde dentro.
+      </p>
+    </div>
+    <div class="score-pill" id="scorePill">Misiones resueltas: 0 / 3</div>
+  </div>
+
+  <div class="missions-grid" id="missionsGrid"></div>
+
+  <div class="arena">
+    <!-- Izquierda: Bytes ocultos y banco de pruebas -->
+    <section class="panel">
+      <div class="mono" style="font-size:11.5px;color:var(--mint);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px" id="missionTag"></div>
+      <h2 style="margin:0 0 8px;font-size:1.35rem" id="missionTitle"></h2>
+      <p style="margin:0 0 14px;color:var(--muted);font-size:14.5px" id="missionPrompt"></p>
+
+      <div class="mono" style="font-size:11.5px;color:var(--dim);text-transform:uppercase">Bytes ocultos en .text (código máquina real)</div>
+      <div class="byte-strip" id="byteStrip"></div>
+
+      <div class="probe-row">
+        <div class="probe-field">
+          <label for="probeA">rdi (a) =</label>
+          <input id="probeA" type="text" value="10">
+        </div>
+        <div class="probe-field">
+          <label for="probeB">rsi (b) =</label>
+          <input id="probeB" type="text" value="3">
+        </div>
+        <button class="btn btn-gold" id="btnProbe">Probar en la CPU →</button>
+        <button class="btn btn-ghost" id="btnNewSecret">Cambiar secreto ↻</button>
+      </div>
+
+      <div class="obs-grid">
+        <div class="obs-card">
+          <div class="k">rax (Resultado)</div>
+          <div class="v" id="obsRax">—</div>
+          <div class="h" id="obsRaxHex">pulsa «Probar»</div>
+        </div>
+        <div class="obs-card">
+          <div class="k">rdx (Residuo / Signo)</div>
+          <div class="v" id="obsRdx">—</div>
+          <div class="h" id="obsRdxHex">—</div>
+        </div>
+        <div class="obs-card" style="grid-column:1 / 3">
+          <div class="k">RFLAGS (Banderas tras ejecutar)</div>
+          <div class="v" id="obsFlags" style="font-size:14px">ZF=— · SF=— · OF=— · CF=—</div>
+        </div>
+      </div>
+
+      <div class="probe-log" id="probeLog"></div>
+    </section>
+
+    <!-- Derecha: Hipótesis y revelación -->
+    <section class="panel">
+      <div class="mono" style="font-size:11.5px;color:var(--gold);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">
+        Tu diagnóstico de detective
+      </div>
+      <p style="margin:0;color:var(--muted);font-size:14px" id="guessHint"></p>
+
+      <div class="choices" id="choicesWrap"></div>
+      <div class="feedback" id="feedbackBox" hidden></div>
+
+      <div class="reveal-box" id="revealBox" hidden>
+        <div class="mono" style="font-size:11px;color:var(--mint);text-transform:uppercase;margin-bottom:6px">
+          Desensamblado revelado
+        </div>
+        <pre class="code" id="revealCode"></pre>
+        <div style="margin-top:12px">
+          <a class="btn btn-primary" id="openSolvedInEmu" href="emulator.html">Ver paso a paso en La Máquina →</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <b>Dentro del silicio</b> · Retos de Ingeniería Inversa · <a href="emulator.html">← Volver a La Máquina</a>
+</footer>
+
+<script type="module">
+  import { PROGRAMS, MiniCPU, toI64, fmtHex64, fmtHex8, fmtBin8 } from "./js/x86_emu.js";
+  import { highlightCode } from "./js/highlight.js";
+  import { initThemeToggle } from "./js/theme.js";
+
+  initThemeToggle("btnTheme");
+
+  const MISSIONS = [
+    {
+      id: "m1",
+      level: "Misión 1 · Fácil",
+      title: "El byte diferente: 01 vs 29",
+      desc: "Estos 7 bytes esconden una suma o una resta. Solo cambia un byte entre ambas.",
+      prompt: "Prueba una entrada donde sumar y restar den resultados distintos (por ejemplo a=10, b=3) y mira el byte en la posición +4.",
+      hint: "¿Qué operación esconden estos 7 bytes? Fíjate en el byte +4 (0x01 = add, 0x29 = sub).",
+      pool: ["add", "sub"],
+      options: [
+        { key: "add", label: "add_i64 (opcode 0x01)" },
+        { key: "sub", label: "sub_i64 (opcode 0x29)" },
+      ],
+      defaultA: 10,
+      defaultB: 3,
+    },
+    {
+      id: "m2",
+      level: "Misión 2 · Medio",
+      title: "El gemelo silencioso: add vs lea",
+      desc: "Ambos programas devuelven a + b en rax, pero uno NO toca las banderas RFLAGS.",
+      prompt: "Prueba con a = -1 y b = 1. Ambos devolverán 0 en rax, ¡pero mira qué pasa con ZF y CF (y el tamaño en bytes: 7 vs 5)!",
+      hint: "¿Es la suma clásica (add) o el atajo silencioso de GCC -O2 (lea)?",
+      pool: ["add", "add_lea"],
+      options: [
+        { key: "add", label: "add_i64 (7 bytes · enciende ZF/CF)" },
+        { key: "add_lea", label: "GCC -O2 lea (5 bytes · no toca flags)" },
+      ],
+      defaultA: -1,
+      defaultB: 1,
+    },
+    {
+      id: "m3",
+      level: "Misión 3 · Detective",
+      title: "Caja negra completa (5 funciones)",
+      desc: "Cualquiera de las 5 funciones reales del laboratorio, sin etiqueta ni pista.",
+      prompt: "Combina pruebas (ej. -7 y 2, o -1 y 1), revisa rdx, el tamaño en bytes (5, 7, 8 o 9) y los opcodes para identificarla.",
+      hint: "Elige qué función exacta de x86_64 se está ejecutando:",
+      pool: ["add", "sub", "mul", "div", "add_lea"],
+      options: [
+        { key: "add", label: "add (0x01)" },
+        { key: "sub", label: "sub (0x29)" },
+        { key: "mul", label: "imul (0x0f af)" },
+        { key: "div", label: "idiv (0x99 + 0xf7)" },
+        { key: "add_lea", label: "lea (0x8d)" },
+      ],
+      defaultA: -7,
+      defaultB: 2,
+    },
+  ];
+
+  const solved = new Set(JSON.parse(localStorage.getItem("dentro-silicio-re-solved") || "[]"));
+  let currentMission = MISSIONS[0];
+  let secretKey = pickFrom(currentMission.pool);
+  let probeHistory = [];
+
+  function pickFrom(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function parseBig(el) {
+    try {
+      const s = (el.value || "0").trim();
+      return s === "" || s === "-" ? 0n : BigInt(s);
+    } catch {
+      return 0n;
+    }
+  }
+
+  function renderMissions() {
+    document.getElementById("scorePill").textContent = `Misiones resueltas: ${solved.size} / ${MISSIONS.length}`;
+    const grid = document.getElementById("missionsGrid");
+    grid.innerHTML = "";
+    for (const m of MISSIONS) {
+      const card = document.createElement("article");
+      card.className = "mission-card" + (m.id === currentMission.id ? " active" : "");
+      card.innerHTML = `
+        <div class="mission-top">
+          <span class="mission-lvl">${m.level}</span>
+          <span class="mission-done">${solved.has(m.id) ? "✓ Resuelta" : "Pendiente"}</span>
+        </div>
+        <h3>${m.title}</h3>
+        <p>${m.desc}</p>
+      `;
+      card.addEventListener("click", () => {
+        currentMission = m;
+        secretKey = pickFrom(m.pool);
+        probeHistory = [];
+        document.getElementById("probeA").value = m.defaultA;
+        document.getElementById("probeB").value = m.defaultB;
+        renderMissions();
+        renderArena();
+      });
+      grid.appendChild(card);
+    }
+  }
+
+  function renderArena() {
+    const prog = PROGRAMS[secretKey];
+    document.getElementById("missionTag").textContent = `${currentMission.level} · ${prog.bytes.length} bytes`;
+    document.getElementById("missionTitle").textContent = currentMission.title;
+    document.getElementById("missionPrompt").textContent = currentMission.prompt;
+    document.getElementById("guessHint").textContent = currentMission.hint;
+
+    const strip = document.getElementById("byteStrip");
+    strip.innerHTML = "";
+    prog.bytes.forEach((b, idx) => {
+      const chip = document.createElement("div");
+      chip.className = "byte-chip";
+      chip.title = `offset +${idx} · binario: ${fmtBin8(b)}`;
+      chip.innerHTML = `<span class="hex">${fmtHex8(b)}</span><span class="role">+${idx}</span>`;
+      strip.appendChild(chip);
+    });
+
+    const choices = document.getElementById("choicesWrap");
+    choices.innerHTML = "";
+    for (const opt of currentMission.options) {
+      const btn = document.createElement("button");
+      btn.className = "btn btn-ghost";
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => checkGuess(opt.key));
+      choices.appendChild(btn);
+    }
+
+    document.getElementById("feedbackBox").hidden = true;
+    document.getElementById("revealBox").hidden = true;
+    document.getElementById("obsRax").textContent = "—";
+    document.getElementById("obsRaxHex").textContent = "pulsa «Probar en la CPU»";
+    document.getElementById("obsRdx").textContent = "—";
+    document.getElementById("obsRdxHex").textContent = "—";
+    document.getElementById("obsFlags").textContent = "ZF=— · SF=— · OF=— · CF=—";
+    renderLog();
+  }
+
+  function renderLog() {
+    const wrap = document.getElementById("probeLog");
+    wrap.innerHTML = "";
+    for (const item of probeHistory.slice(-4)) {
+      const div = document.createElement("div");
+      div.textContent = item;
+      wrap.appendChild(div);
+    }
+  }
+
+  function runProbe() {
+    const a = parseBig(document.getElementById("probeA"));
+    const b = parseBig(document.getElementById("probeB"));
+    const cpu = new MiniCPU(secretKey, a, b);
+    cpu.run();
+    const f = cpu.flags;
+    const fStr = `ZF=${f.ZF ?? "?"} · SF=${f.SF ?? "?"} · OF=${f.OF ?? "?"} · CF=${f.CF ?? "?"}`;
+    if (cpu.fault) {
+      document.getElementById("obsRax").textContent = "#DE";
+      document.getElementById("obsRaxHex").textContent = cpu.fault;
+      document.getElementById("obsRdx").textContent = "—";
+      document.getElementById("obsRdxHex").textContent = "—";
+      document.getElementById("obsFlags").textContent = fStr;
+      probeHistory.push(`f(${a}, ${b}) → EXCEPCIÓN #DE`);
+    } else {
+      const rax = toI64(cpu.regs.rax);
+      const rdx = toI64(cpu.regs.rdx);
+      document.getElementById("obsRax").textContent = rax.toString();
+      document.getElementById("obsRaxHex").textContent = fmtHex64(cpu.regs.rax);
+      document.getElementById("obsRdx").textContent = rdx.toString();
+      document.getElementById("obsRdxHex").textContent = fmtHex64(cpu.regs.rdx);
+      document.getElementById("obsFlags").textContent = fStr;
+      probeHistory.push(`f(${a}, ${b}) → rax=${rax}, rdx=${rdx} [${fStr}]`);
+    }
+    renderLog();
+  }
+
+  function checkGuess(key) {
+    const fb = document.getElementById("feedbackBox");
+    fb.hidden = false;
+    if (key === secretKey) {
+      solved.add(currentMission.id);
+      localStorage.setItem("dentro-silicio-re-solved", JSON.stringify([...solved]));
+      renderMissions();
+      const prog = PROGRAMS[secretKey];
+      fb.className = "feedback ok";
+      fb.innerHTML = `<b>¡Caso resuelto!</b> Era <b>${prog.title}</b> (${prog.bytes.map(fmtHex8).join(" ")}). ${prog.note}`;
+      document.getElementById("revealBox").hidden = false;
+      document.getElementById("revealCode").innerHTML = highlightCode(prog.levels.asm, "asm");
+      document.getElementById("openSolvedInEmu").href = `emulator.html?prog=${encodeURIComponent(secretKey)}`;
+    } else {
+      fb.className = "feedback err";
+      fb.innerHTML = `<b>Todavía no.</b> Esa hipótesis no coincide con los bytes o con las banderas. Prueba otra entrada (por ejemplo <code>a = -1, b = 1</code> o <code>a = 10, b = 3</code>).`;
+    }
+  }
+
+  document.getElementById("btnProbe").addEventListener("click", runProbe);
+  document.getElementById("btnNewSecret").addEventListener("click", () => {
+    secretKey = pickFrom(currentMission.pool);
+    probeHistory = [];
+    renderArena();
+  });
+
+  renderMissions();
+  renderArena();
+</script>
+</body>
+</html>

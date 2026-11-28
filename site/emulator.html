@@ -3,411 +3,279 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mini-Emulador x86_64 · Dentro del silicio</title>
-<meta name="description" content="Emulador didáctico de x86_64 a nivel de bytes: observa Fetch, Decode (REX, Opcode, ModR/M) y Execute paso a paso sobre registros de 64 bits y RFLAGS.">
+<title>La Máquina por Dentro · Dentro del silicio</title>
+<meta name="description" content="Simulador visual interactivo de una computadora x86_64 paso a paso: observa cómo dos enteros entran en hexadecimal, viajan por RAM, Unidad de Control, Registros y ALU.">
 <meta name="theme-color" content="#060e10">
 <link rel="stylesheet" href="css/theme.css">
 <style>
   main.emu-wrap {
-    max-width: 1440px;
+    max-width: 1460px;
     margin: 0 auto;
-    padding: 24px 20px 64px;
+    padding: 22px 20px 64px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
   }
+
   .emu-header {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
+    gap: 14px;
   }
-  .emu-header h1 {
-    font-size: clamp(1.6rem, 3.6vw, 2.3rem);
-    margin: 0 0 4px;
-  }
+  .emu-header h1 { font-size: clamp(1.55rem, 3.2vw, 2.2rem); margin: 0 0 4px; }
   .emu-header p { margin: 0; color: var(--muted); font-size: 14.5px; }
 
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+  /* Barra de entrada + traductor decimal -> hex */
+  .input-stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
     gap: 14px;
-    justify-content: space-between;
-  }
-  .inputs-group {
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
   }
-  .field {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+  @media (max-width: 980px) {
+    .input-stage { grid-template-columns: 1fr; }
+  }
+  .num-card {
     background: var(--surface-2);
     border: 1px solid var(--line2);
-    border-radius: var(--radius-sm);
-    padding: 6px 12px;
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
-  .field label {
+  .num-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .num-card label {
     font-family: var(--mono);
-    font-size: 12.5px;
-    color: var(--mint);
+    font-size: 12px;
     font-weight: 700;
+    color: var(--mint);
   }
-  .field input {
-    width: 148px;
-    background: transparent;
-    border: 0;
-    color: var(--fg);
+  .num-card input {
+    width: 150px;
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: #eaf4f4;
     font-family: var(--mono);
-    font-size: 13.5px;
+    font-size: 15px;
+    font-weight: 700;
     outline: none;
   }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
-  .presets span { font-size: 12px; color: var(--dim); font-family: var(--mono); }
+  .num-card input:focus { border-color: var(--mint); }
+  .hex-convert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 9px;
+  }
+  .hex-convert b { color: #fbbf24; }
+  .hex-convert span.tag { color: #739399; font-size: 10.5px; }
+
+  .controls-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  @media (max-width: 980px) { .controls-col { align-items: flex-start; } }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .presets span { font-size: 11.5px; color: var(--dim); font-family: var(--mono); }
   .preset-btn {
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 11.5px;
     padding: 4px 10px;
-    border-radius: var(--pill);
+    border-radius: 6px;
     border: 1px solid var(--line2);
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--surface-2);
     color: var(--muted);
     cursor: pointer;
   }
-  .preset-btn:hover { color: var(--fg); border-color: var(--blue); }
+  .preset-btn:hover { color: var(--fg); border-color: var(--mint); }
 
-  .re-toggle {
-    font-family: var(--mono);
-    font-size: 12px;
-    padding: 6px 12px;
-    border-radius: var(--pill);
-    border: 1px solid var(--line2);
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .re-toggle.active {
-    border-color: var(--orange);
-    color: var(--orange);
-    background: rgba(255, 146, 43, 0.1);
-  }
-
+  /* Layout 2/3 + 1/3 */
   .emu-layout {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(310px, 1fr);
     gap: 18px;
     align-items: start;
   }
-  .emu-layout.no-guide {
-    grid-template-columns: 1fr;
-  }
-  @media (max-width: 1080px) {
-    .emu-layout { grid-template-columns: 1fr; }
-  }
+  .emu-layout.no-guide { grid-template-columns: 1fr; }
+  @media (max-width: 1100px) { .emu-layout { grid-template-columns: 1fr; } }
 
-  .workbench {
-    display: grid;
-    grid-template-columns: 1.05fr 1fr;
-    gap: 16px;
-    align-items: start;
-  }
-  @media (max-width: 820px) {
-    .workbench { grid-template-columns: 1fr; }
-  }
-  .col { display: flex; flex-direction: column; gap: 16px; }
+  .main-col { display: flex; flex-direction: column; gap: 16px; }
 
   .section-title {
     font-family: var(--mono);
     font-size: 11.5px;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.11em;
     text-transform: uppercase;
-    color: var(--gold);
+    color: var(--mint);
     margin: 0 0 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
   }
-  .section-title span.sub { color: var(--dim); letter-spacing: 0.04em; text-transform: none; }
+  .section-title span.sub { color: var(--dim); letter-spacing: 0.03em; text-transform: none; }
 
-  .byte-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-
-  /* Listado desensamblado */
-  .asm-list { display: flex; flex-direction: column; gap: 6px; }
-  .asm-row {
-    display: grid;
-    grid-template-columns: 24px 48px 110px 1fr;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    background: #070a10;
-    font-family: var(--mono);
-    font-size: 13px;
-  }
-  .asm-row.current {
-    border-color: var(--gold);
-    background: rgba(240, 192, 0, 0.08);
-  }
-  .asm-row.done { opacity: 0.65; }
-  .asm-ptr { color: var(--gold); font-weight: 700; text-align: center; }
-  .asm-off { color: var(--dim); }
-  .asm-bytes { color: var(--blue); }
-  .asm-mnem { color: var(--fg); font-weight: 600; }
-
-  /* Decodificador ModR/M */
-  .modrm-box {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-top: 12px;
-  }
-  .modrm-field {
-    background: #070a10;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-family: var(--mono);
-  }
-  .modrm-field .k { font-size: 11px; color: var(--dim); text-transform: uppercase; }
-  .modrm-field .b { font-size: 15px; font-weight: 700; color: var(--green); margin: 2px 0; }
-  .modrm-field .v { font-size: 12px; color: var(--muted); }
-
-  /* Panel Reto RE ciego */
-  .re-box {
-    border: 1px solid rgba(255, 146, 43, 0.45);
-    background: rgba(255, 146, 43, 0.07);
-    border-radius: var(--radius);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .re-box p { margin: 0; font-size: 14px; color: #f5dec7; }
-  .re-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-  .re-feedback { font-family: var(--mono); font-size: 13px; color: var(--gold); }
-
-  /* Registros */
-  .reg-list { display: flex; flex-direction: column; gap: 8px; }
-  .reg-row {
-    display: grid;
-    grid-template-columns: 54px 1fr auto;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    font-family: var(--mono);
-    transition: border-color 0.2s ease, background 0.2s ease;
-  }
-  .reg-row.changed {
-    border-color: var(--gold);
-    background: color-mix(in srgb, var(--gold) 12%, var(--surface-2));
-    animation: regPulse 0.45s ease-out;
-  }
-  .reg-name { font-weight: 700; color: var(--mint); font-size: 13.5px; }
-  .reg-dec { font-size: 14px; color: var(--fg); font-weight: 600; }
-  .reg-hex { font-size: 12px; color: var(--dim); }
-
-  /* Diagrama SVG de bus / ALU */
-  .alu-svg {
+  /* ---------- Escenario visual: La Computadora por Dentro ---------- */
+  .machine-svg {
     width: 100%;
     height: auto;
     display: block;
-    background: #070a10;
+    background: var(--code-bg);
     border: 1px solid var(--line);
     border-radius: 10px;
   }
-  .alu-node rect { fill: #0d131d; stroke: #30363d; stroke-width: 1.4; transition: stroke 0.2s, fill 0.2s; }
-  .alu-node.active rect { stroke: #f0c000; fill: rgba(240, 192, 0, 0.12); }
-  .alu-node.src rect { stroke: #4dabf7; fill: rgba(77, 171, 247, 0.1); }
-  .alu-wire { stroke: #252d38; stroke-width: 1.8; fill: none; transition: stroke 0.2s; }
-  .alu-wire.active { stroke: #f0c000; stroke-width: 2.3; }
-  .alu-wire.src { stroke: #4dabf7; stroke-width: 2.1; }
-  .alu-lbl { font-family: var(--mono); font-size: 11px; fill: #9aa4b0; }
-  .alu-val { font-family: var(--mono); font-size: 12px; fill: #e6edf3; font-weight: 700; }
+  .zone-box { fill: #0a1519; stroke: #1e363e; stroke-width: 1.4; }
+  .zone-title { font-family: var(--mono); font-size: 10.5px; fill: #6c8d94; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
 
-  /* Tira compacta de 64 bits de RAX */
-  .bits64-wrap {
-    margin-top: 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: #070a10;
-    border: 1px solid var(--line);
+  .m-node rect { fill: #0f2026; stroke: #294852; stroke-width: 1.5; transition: stroke 0.25s, fill 0.25s; }
+  .m-node.src rect { stroke: #38bdf8; fill: rgba(56, 189, 248, 0.12); }
+  .m-node.active rect { stroke: #f59e0b; fill: rgba(245, 158, 11, 0.16); stroke-width: 2.1; }
+  .m-node.mint rect { stroke: #2dd4bf; fill: rgba(45, 212, 191, 0.14); stroke-width: 2; }
+  .m-node.fault rect { stroke: #f43f5e; fill: rgba(244, 63, 94, 0.18); stroke-width: 2.2; }
+
+  .m-lbl { font-family: var(--mono); font-size: 10.5px; fill: #8fb0b6; }
+  .m-val { font-family: var(--mono); font-size: 13px; fill: #f1f9f9; font-weight: 700; }
+  .m-hex { font-family: var(--mono); font-size: 9.5px; fill: #fbbf24; }
+
+  .bus-wire { stroke: #1e353d; stroke-width: 2; fill: none; transition: stroke 0.25s; }
+  .bus-wire.src { stroke: #38bdf8; stroke-width: 2.4; stroke-dasharray: 6 4; animation: busFlow 0.9s linear infinite; }
+  .bus-wire.active { stroke: #f59e0b; stroke-width: 2.8; stroke-dasharray: 6 4; animation: busFlow 0.75s linear infinite; }
+  .bus-wire.mint { stroke: #2dd4bf; stroke-width: 2.5; stroke-dasharray: 6 4; animation: busFlow 0.85s linear infinite; }
+  @keyframes busFlow { to { stroke-dashoffset: -20; } }
+
+  .led-pill rect { fill: #0d1a1f; stroke: #26414a; stroke-width: 1.2; }
+  .led-pill.on rect { fill: rgba(45, 212, 191, 0.2); stroke: #2dd4bf; }
+  .led-pill.undef rect { fill: rgba(251, 146, 60, 0.12); stroke: #fb923c; stroke-dasharray: 3 2; }
+  .led-pill text { font-family: var(--mono); font-size: 10.5px; fill: #8ba8ae; font-weight: 700; }
+  .led-pill.on text { fill: #2dd4bf; }
+  .led-pill.undef text { fill: #fb923c; }
+
+  /* Programa en código máquina corriendo en vivo */
+  .program-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 16px;
+    align-items: start;
   }
-  .bits64-head {
-    display: flex;
-    justify-content: space-between;
+  @media (max-width: 860px) { .program-grid { grid-template-columns: 1fr; } }
+
+  .byte-strip { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+  .asm-list { display: flex; flex-direction: column; gap: 6px; }
+  .asm-row {
+    display: grid;
+    grid-template-columns: 24px 44px 108px 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--code-bg);
     font-family: var(--mono);
-    font-size: 11px;
-    color: var(--dim);
-    margin-bottom: 6px;
+    font-size: 12.8px;
   }
+  .asm-row.current {
+    border-color: var(--gold);
+    background: rgba(245, 158, 11, 0.12);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+  }
+  .asm-row.done { opacity: 0.62; }
+  .asm-ptr { color: var(--gold); font-weight: 700; text-align: center; }
+  .asm-off { color: #67878d; }
+  .asm-bytes { color: #38bdf8; }
+  .asm-mnem { color: #eaf4f4; font-weight: 600; }
+
+  /* Detalle técnico desplegable (ModR/M + 64-bit RAX) */
+  details.tech-drawer {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+  }
+  details.tech-drawer summary {
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  details.tech-drawer[open] summary { color: var(--mint); margin-bottom: 14px; }
+
+  .modrm-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .modrm-field {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+  }
+  .modrm-field .k { font-size: 10.5px; color: #719197; text-transform: uppercase; }
+  .modrm-field .b { font-size: 15px; font-weight: 700; color: #2dd4bf; margin: 2px 0; }
+  .modrm-field .v { font-size: 11.5px; color: #9ebbc0; }
+
   .bits64-grid {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     font-family: var(--mono);
     font-size: 11.5px;
-    letter-spacing: 0.04em;
+    margin-top: 8px;
   }
   .bit-byte {
-    padding: 3px 6px;
+    padding: 4px 6px;
     border-radius: 6px;
-    background: #0c111a;
-    border: 1px solid #1d2430;
-    color: var(--dim);
-  }
-  .bit-byte .b1 { color: var(--cyan); font-weight: 700; }
-  .bit-byte .bsign { color: var(--red); font-weight: 700; text-decoration: underline; }
-
-  /* RFLAGS */
-  .flags-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .flag-box {
-    background: var(--surface-2);
+    background: var(--code-bg);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 10px 8px;
-    text-align: center;
-    font-family: var(--mono);
-    cursor: help;
+    color: #6b898f;
   }
-  .flag-box.on {
-    border-color: var(--mint);
-    background: color-mix(in srgb, var(--mint) 12%, var(--surface-2));
-  }
-  .flag-box.undef {
-    border-style: dashed;
-    border-color: var(--dim);
-    opacity: 0.78;
-  }
-  .flag-box .fn { font-size: 11px; color: var(--dim); }
-  .flag-box .fv { font-size: 18px; font-weight: 700; color: var(--fg); margin: 2px 0; }
-  .flag-box.on .fv { color: var(--mint); }
-  .flag-box.undef .fv { color: var(--orange); }
-  .flag-why {
-    margin-top: 10px;
-    font-size: 12.5px;
-    color: var(--muted);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 8px 10px;
-    line-height: 1.5;
-  }
+  .bit-byte .b1 { color: #2dd4bf; font-weight: 700; }
+  .bit-byte .bsign { color: #f43f5e; font-weight: 700; text-decoration: underline; }
 
-  /* Banner de estado / resultado */
   .status-box {
     border-radius: var(--radius-sm);
-    padding: 14px 16px;
+    padding: 12px 15px;
     border: 1px solid var(--line2);
     background: var(--surface-2);
     font-size: 14px;
   }
   .status-box.ok { border-color: color-mix(in srgb, var(--mint) 55%, transparent); background: color-mix(in srgb, var(--mint) 10%, var(--surface-2)); }
-  .status-box.fault { border-color: rgba(244, 63, 94, 0.6); background: rgba(244, 63, 94, 0.12); color: var(--fg); }
-  .status-box b { color: var(--fg); }
+  .status-box.fault { border-color: rgba(244, 63, 94, 0.65); background: rgba(244, 63, 94, 0.12); }
 
-  /* Ventana auxiliar: Guía paso a paso (1/3 derecho) */
+  /* Panel auxiliar derecho 1/3 */
   .guide-panel {
     position: sticky;
     top: 72px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--mint) 8%, var(--surface)), var(--surface));
     border: 1px solid color-mix(in srgb, var(--mint) 38%, var(--line));
     border-radius: var(--radius);
-    padding: 18px 20px;
+    padding: 18px;
     display: flex;
     flex-direction: column;
     gap: 14px;
     box-shadow: 0 14px 32px -24px rgba(0, 0, 0, 0.55);
   }
-  @media (max-width: 1080px) {
-    .guide-panel { position: static; }
-  }
-  .guide-head {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .guide-badge {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 3px 10px;
-    border-radius: var(--pill);
-    background: rgba(240, 192, 0, 0.14);
-    color: var(--gold);
-    border: 1px solid rgba(240, 192, 0, 0.4);
-  }
-  .guide-title {
-    margin: 0;
-    font-family: var(--display);
-    font-size: 1.24rem;
-    line-height: 1.2;
-    color: var(--fg);
-  }
-  .guide-story {
-    margin: 0;
-    font-size: 14.5px;
-    line-height: 1.62;
-    color: var(--fg);
-  }
-  .fde-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .fde-card {
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 10px 12px;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .fde-card b {
-    display: block;
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-bottom: 4px;
-  }
-  .fde-card.fetch b { color: var(--blue); }
-  .fde-card.decode b { color: var(--purple); }
-  .fde-card.exec b { color: var(--green); }
-
-  .guide-log {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 8px;
-    border-top: 1px solid var(--hair);
-    font-family: var(--mono);
-    font-size: 12px;
-  }
-  .log-pill {
-    padding: 3px 9px;
-    border-radius: var(--pill);
-    background: #070a10;
-    border: 1px solid var(--line2);
-    color: var(--muted);
-  }
-  .log-pill.latest {
-    border-color: var(--gold);
-    color: var(--gold);
-  }
-
-  /* Pestañas internas del panel 1/3 (Guía | Glosario) */
+  @media (max-width: 1100px) { .guide-panel { position: static; } }
   .side-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -426,13 +294,61 @@
     background: transparent;
     color: var(--muted);
     cursor: pointer;
-    transition: all var(--t-fast);
   }
-  .side-tab.active {
-    background: var(--mint);
-    color: #051113;
-    font-weight: 700;
+  .side-tab.active { background: var(--mint); color: #051113; font-weight: 700; }
+
+  .guide-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--gold) 15%, transparent);
+    color: var(--gold);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
   }
+  .guide-title { margin: 0; font-size: 1.22rem; line-height: 1.22; color: var(--fg); }
+  .guide-story { margin: 0; font-size: 14.5px; line-height: 1.62; color: var(--fg); }
+  .fde-grid { display: grid; grid-template-columns: 1fr; gap: 9px; }
+  .fde-card {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fde-card b {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .fde-card.fetch b { color: var(--blue); }
+  .fde-card.decode b { color: var(--purple); }
+  .fde-card.exec b { color: var(--mint); }
+
+  .guide-log {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+  .log-pill {
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--line2);
+    color: var(--muted);
+  }
+  .log-pill.latest { border-color: var(--gold); color: var(--gold); }
+
   .gloss-search {
     width: 100%;
     background: var(--surface-2);
@@ -445,29 +361,11 @@
     outline: none;
   }
   .gloss-search:focus { border-color: var(--mint); }
-  .gloss-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: 540px;
-    overflow-y: auto;
-    padding-right: 4px;
-  }
-  .gloss-item {
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 10px 12px;
-  }
-  .gloss-item-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    margin-bottom: 4px;
-  }
+  .gloss-list { display: flex; flex-direction: column; gap: 8px; max-height: 540px; overflow-y: auto; padding-right: 4px; }
+  .gloss-item { background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+  .gloss-item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
   .gloss-term { font-family: var(--mono); font-weight: 700; color: var(--gold); font-size: 13.5px; }
-  .gloss-cat { font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--blue); letter-spacing: 0.06em; }
+  .gloss-cat { font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--mint); }
   .gloss-short { margin: 0 0 4px; font-size: 13px; color: var(--fg); font-weight: 500; line-height: 1.45; }
   .gloss-detail { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
 </style>
@@ -483,12 +381,14 @@
       <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
     </svg>
     <b>Dentro del <em>silicio</em></b>
-    <span>Mini-Emulador x86_64</span>
+    <span>La Máquina</span>
   </a>
-  <span class="chip">Fetch · Decode · Execute · ← / →</span>
+  <span class="chip">Simulador Visual x86_64</span>
   <nav class="top-nav">
-    <a href="index.html">← 6 Niveles</a>
-    <a href="emulator.html" class="active">Emulador</a>
+    <a href="index.html">6 Niveles</a>
+    <a href="emulator.html" class="active">La Máquina</a>
+    <a href="challenges.html">Retos RE</a>
+    <a href="index.html#glosario">Glosario</a>
     <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
   </nav>
 </header>
@@ -496,184 +396,222 @@
 <main class="emu-wrap">
   <div class="emu-header">
     <div>
-      <h1>Mini-Emulador x86_64</h1>
-      <p>Decodifica los bytes reales de <code>.text</code>, inspecciona <code>REX.W</code> / <code>ModR/M</code> y observa los registros de 64 bits paso a paso.</p>
+      <h1>La Máquina por Dentro</h1>
+      <p>Escribe dos enteros, observa cómo entran en <b>hexadecimal</b> a la computadora y pulsa el botón amarillo <b>Paso →</b> para ver cada parte del chip trabajar.</p>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-      <div class="pills" id="progPills"></div>
-      <button class="re-toggle active" id="btnToggleGuide" title="Mostrar u ocultar la ventana auxiliar de explicación paso a paso">Guía paso a paso</button>
-      <button class="re-toggle" id="btnBlindRE" title="Oculta mnemónicos para practicar ingeniería inversa">Modo RE ciego</button>
-    </div>
+    <div class="pills" id="progPills"></div>
   </div>
 
-  <div class="panel toolbar">
-    <div class="inputs-group">
-      <div class="field">
-        <label for="inputA">rdi (a) =</label>
-        <input id="inputA" type="text" inputmode="numeric" value="2">
+  <!-- Barra de entradas humanas -> hexadecimal + controles -->
+  <section class="panel">
+    <div class="input-stage">
+      <div class="num-card">
+        <div class="num-card-top">
+          <label for="inputA">1.er número · rdi (a)</label>
+          <input id="inputA" type="text" inputmode="numeric" value="2">
+        </div>
+        <div class="hex-convert">
+          <span class="tag">Entra en hex:</span>
+          <b id="hexA">0x0000000000000002</b>
+        </div>
       </div>
-      <div class="field">
-        <label for="inputB">rsi (b) =</label>
-        <input id="inputB" type="text" inputmode="numeric" value="3">
-      </div>
-    </div>
 
-    <div class="actions">
-      <button class="btn btn-ghost" id="btnBack" title="Atajo: tecla ←">← Atrás</button>
-      <button class="btn btn-gold" id="btnStep" title="Atajo: tecla →">Paso →</button>
-      <button class="btn btn-primary" id="btnRun">Ejecutar</button>
-      <button class="btn btn-ghost" id="btnReset">Reiniciar</button>
+      <div class="num-card">
+        <div class="num-card-top">
+          <label for="inputB">2.º número · rsi (b)</label>
+          <input id="inputB" type="text" inputmode="numeric" value="3">
+        </div>
+        <div class="hex-convert">
+          <span class="tag">Entra en hex:</span>
+          <b id="hexB">0x0000000000000003</b>
+        </div>
+      </div>
+
+      <div class="controls-col">
+        <div class="actions">
+          <button class="btn btn-ghost" id="btnBack" title="Atajo: tecla ←">← Atrás</button>
+          <button class="btn btn-gold" id="btnStep" title="Atajo: tecla →">Paso →</button>
+          <button class="btn btn-primary" id="btnRun">Ejecutar todo</button>
+          <button class="btn btn-ghost" id="btnReset">Reiniciar</button>
+        </div>
+      </div>
     </div>
 
     <div class="presets">
-      <span>Casos:</span>
-      <button class="preset-btn" data-a="2" data-b="3">2, 3</button>
-      <button class="preset-btn" data-a="-1" data-b="1">-1, 1 (add vs lea)</button>
-      <button class="preset-btn" data-a="-6" data-b="7">-6, 7</button>
-      <button class="preset-btn" data-a="-7" data-b="2">-7, 2</button>
-      <button class="preset-btn" data-a="7" data-b="0">7, 0 (#DE)</button>
-      <button class="preset-btn" data-a="-9223372036854775808" data-b="-1">INT64_MIN, -1 (#DE)</button>
+      <span>Prueba estos ejemplos:</span>
+      <button class="preset-btn" data-a="2" data-b="3">2 y 3 (fácil)</button>
+      <button class="preset-btn" data-a="10" data-b="3">10 y 3</button>
+      <button class="preset-btn" data-a="-1" data-b="1">-1 y 1 (mira ZF y CF)</button>
+      <button class="preset-btn" data-a="-7" data-b="2">-7 y 2 (negativo)</button>
+      <button class="preset-btn" data-a="7" data-b="0">7 y 0 (alarma #DE)</button>
+      <button class="preset-btn" data-a="-9223372036854775808" data-b="-1">INT64_MIN y -1 (#DE)</button>
     </div>
-  </div>
+  </section>
 
-  <div class="re-box" id="reBox" hidden>
-    <p>
-      <b>Reto de ingeniería inversa (ciego):</b> los mnemónicos están ocultos.
-      Prueba entradas en <code>rdi</code> y <code>rsi</code>, ejecuta paso a paso y observa los bytes de <code>.text</code> (pista: fíjate en el byte de opcode, ej. <code>01</code> vs <code>29</code>).
-    </p>
-    <div class="re-choices" id="reChoices">
-      <button class="preset-btn" data-guess="add">add (0x01)</button>
-      <button class="preset-btn" data-guess="sub">sub (0x29)</button>
-      <button class="preset-btn" data-guess="mul">imul (0x0f af)</button>
-      <button class="preset-btn" data-guess="div">idiv (0xf7 /7)</button>
-      <button class="preset-btn" data-guess="add_lea">lea (0x8d)</button>
-      <button class="preset-btn" id="btnNewMystery">Nuevo misterio ↻</button>
-    </div>
-    <div class="re-feedback" id="reFeedback"></div>
-  </div>
-
+  <!-- Layout 2/3 Máquina + 1/3 Guía / Glosario -->
   <div class="emu-layout" id="emuLayout">
-    <div class="workbench">
-    <div class="col">
+    <div class="main-col">
+      <!-- 1. Plano visual completo de la computadora emulada -->
       <section class="panel">
         <h2 class="section-title">
-          Memoria .text (bytes reales)
+          Mapa vivo de la computadora emulada
+          <span class="sub mono" id="stepCounter">Paso 0 · esperando «Paso →»</span>
+        </h2>
+
+        <svg class="machine-svg" viewBox="0 0 820 330" aria-label="Diagrama interactivo de la computadora x86_64">
+          <!-- ZONA 1: MEMORIA RAM (.text) -->
+          <rect class="zone-box" x="14" y="14" width="222" height="302" rx="10"/>
+          <text class="zone-title" x="28" y="34">1 · MEMORIA RAM (.text)</text>
+          <text class="m-lbl" x="28" y="50">Aquí vive el programa en bytes</text>
+
+          <g id="mRip" class="m-node mint">
+            <rect x="28" y="64" width="194" height="52" rx="8"/>
+            <text x="40" y="83" class="m-lbl">Lector de programa (rip)</text>
+            <text id="svgRip" x="40" y="104" class="m-val">offset +0</text>
+          </g>
+
+          <g id="mFetch" class="m-node">
+            <rect x="28" y="132" width="194" height="68" rx="8"/>
+            <text x="40" y="152" class="m-lbl">Bytes leídos ahora</text>
+            <text id="svgBytes" x="40" y="174" class="m-val">48 89 f8</text>
+            <text id="svgBytesHint" x="40" y="191" class="m-hex">siguiente en RAM</text>
+          </g>
+
+          <g id="mControl" class="m-node">
+            <rect x="28" y="216" width="194" height="84" rx="8"/>
+            <text x="40" y="236" class="m-lbl">2 · UNIDAD DE CONTROL</text>
+            <text id="svgIns" x="40" y="261" class="m-val">mov rax, rdi</text>
+            <text id="svgInsDesc" x="40" y="282" class="m-hex">traduce bytes → orden</text>
+          </g>
+
+          <!-- BUSES DE CONTROL Y DATOS -->
+          <path id="wireRamCtrl" class="bus-wire" d="M 125 200 L 125 216"/>
+          <path id="wireCtrlCpu" class="bus-wire" d="M 222 258 L 266 258 L 266 168 L 290 168"/>
+
+          <!-- ZONA 2: INTERIOR DE LA CPU (REGISTROS + ALU) -->
+          <rect class="zone-box" x="256" y="14" width="550" height="302" rx="10"/>
+          <text class="zone-title" x="272" y="34">3 · DENTRO DE LA CPU (CAJITAS Y CALCULADORA)</text>
+
+          <!-- Cables de registros hacia ALU -->
+          <path id="wireRdi" class="bus-wire" d="M 454 88 L 496 88 L 496 142 L 518 142"/>
+          <path id="wireRsi" class="bus-wire" d="M 454 162 L 518 162"/>
+          <path id="wireAluRax" class="bus-wire" d="M 628 134 L 656 134 L 656 88 L 672 88"/>
+          <path id="wireAluRdx" class="bus-wire" d="M 628 178 L 656 178 L 656 168 L 672 168"/>
+
+          <!-- Entradas: rdi y rsi -->
+          <g id="nodeRdi" class="m-node">
+            <rect x="276" y="54" width="178" height="68" rx="8"/>
+            <text x="288" y="72" class="m-lbl">Cajita rdi (1.er número)</text>
+            <text id="svgRdi" x="288" y="94" class="m-val">2</text>
+            <text id="svgRdiHex" x="288" y="112" class="m-hex">0x0000…0002</text>
+          </g>
+
+          <g id="nodeRsi" class="m-node">
+            <rect x="276" y="134" width="178" height="68" rx="8"/>
+            <text x="288" y="152" class="m-lbl">Cajita rsi (2.º número)</text>
+            <text id="svgRsi" x="288" y="174" class="m-val">3</text>
+            <text id="svgRsiHex" x="288" y="192" class="m-hex">0x0000…0003</text>
+          </g>
+
+          <g id="nodeRsp" class="m-node">
+            <rect x="276" y="220" width="178" height="78" rx="8"/>
+            <text x="288" y="239" class="m-lbl">Pila / Stack (rsp)</text>
+            <text id="svgRsp" x="288" y="261" class="m-val">0x7fffffffe000</text>
+            <text x="288" y="281" class="m-lbl">guarda dónde regresar</text>
+          </g>
+
+          <!-- ALU CENTRAL -->
+          <g id="nodeAlu" class="m-node">
+            <rect x="518" y="108" width="110" height="96" rx="12"/>
+            <text x="573" y="129" text-anchor="middle" class="m-lbl">4 · ALU</text>
+            <text id="svgAluOp" x="573" y="160" text-anchor="middle" style="font-family:var(--mono);font-size:17px;font-weight:800;fill:#fbbf24">LISTA</text>
+            <text id="svgAluEq" x="573" y="182" text-anchor="middle" class="m-lbl">64 bits</text>
+          </g>
+
+          <!-- Salidas: rax y rdx -->
+          <g id="nodeRax" class="m-node">
+            <rect x="672" y="54" width="120" height="68" rx="8"/>
+            <text x="682" y="72" class="m-lbl">rax (Resultado)</text>
+            <text id="svgRax" x="682" y="94" class="m-val">0</text>
+            <text id="svgRaxHex" x="682" y="112" class="m-hex">0x0000…0000</text>
+          </g>
+
+          <g id="nodeRdx" class="m-node">
+            <rect x="672" y="134" width="120" height="68" rx="8"/>
+            <text x="682" y="152" class="m-lbl">rdx (Signo/Res)</text>
+            <text id="svgRdx" x="682" y="174" class="m-val">0</text>
+            <text id="svgRdxHex" x="682" y="192" class="m-hex">0x0000…0000</text>
+          </g>
+
+          <!-- Tablero RFLAGS (4 foquitos) -->
+          <text class="m-lbl" x="480" y="236">5 · FOQUITOS DE ESTADO (RFLAGS)</text>
+          <g id="ledZF" class="led-pill"><rect x="480" y="246" width="72" height="50" rx="8"/><text x="516" y="264" text-anchor="middle">ZF</text><text id="valZF" x="516" y="284" text-anchor="middle">0</text></g>
+          <g id="ledSF" class="led-pill"><rect x="560" y="246" width="72" height="50" rx="8"/><text x="596" y="264" text-anchor="middle">SF</text><text id="valSF" x="596" y="284" text-anchor="middle">0</text></g>
+          <g id="ledOF" class="led-pill"><rect x="640" y="246" width="72" height="50" rx="8"/><text x="676" y="264" text-anchor="middle">OF</text><text id="valOF" x="676" y="284" text-anchor="middle">0</text></g>
+          <g id="ledCF" class="led-pill"><rect x="720" y="246" width="72" height="50" rx="8"/><text x="756" y="264" text-anchor="middle">CF</text><text id="valCF" x="756" y="284" text-anchor="middle">0</text></g>
+        </svg>
+
+        <div class="status-box" id="statusBox" style="margin-top:12px"></div>
+      </section>
+
+      <!-- 2. Programa en código máquina corriendo en vivo -->
+      <section class="panel">
+        <h2 class="section-title">
+          Programa en código máquina corriendo en vivo (.text)
           <span class="sub mono" id="memMeta"></span>
         </h2>
-        <div class="byte-strip" id="byteStrip"></div>
-        <div class="asm-list" id="asmList"></div>
-      </section>
-
-      <section class="panel">
-        <h2 class="section-title">
-          Decodificador en vivo
-          <span class="sub mono" id="decodeTag"></span>
-        </h2>
-        <p id="decodeText" style="margin:0;color:#d6e1ee;font-size:14.5px"></p>
-        <div id="modrmContainer"></div>
-      </section>
-    </div>
-
-    <div class="col">
-      <section class="panel">
-        <h2 class="section-title">
-          Flujo de datos en la CPU (ALU)
-          <span class="sub mono" id="aluOpTag">esperando</span>
-        </h2>
-        <svg class="alu-svg" viewBox="0 0 540 148" aria-label="Diagrama de flujo de registros hacia la ALU">
-          <!-- Cables -->
-          <path id="wireRdi" class="alu-wire" d="M 122 42 L 210 56"/>
-          <path id="wireRsi" class="alu-wire" d="M 122 106 L 210 92"/>
-          <path id="wireRax" class="alu-wire" d="M 330 62 L 418 42"/>
-          <path id="wireRdx" class="alu-wire" d="M 330 86 L 418 106"/>
-
-          <!-- Entradas -->
-          <g id="nodeRdi" class="alu-node">
-            <rect x="14" y="20" width="108" height="44" rx="8"/>
-            <text x="24" y="37" class="alu-lbl">rdi (a)</text>
-            <text id="svgRdi" x="24" y="54" class="alu-val">0</text>
-          </g>
-          <g id="nodeRsi" class="alu-node">
-            <rect x="14" y="84" width="108" height="44" rx="8"/>
-            <text x="24" y="101" class="alu-lbl">rsi (b)</text>
-            <text id="svgRsi" x="24" y="118" class="alu-val">0</text>
-          </g>
-
-          <!-- ALU -->
-          <g id="nodeAlu" class="alu-node">
-            <rect x="210" y="34" width="120" height="80" rx="12"/>
-            <text x="270" y="57" text-anchor="middle" class="alu-lbl">ALU x86_64</text>
-            <text id="svgAluOp" x="270" y="84" text-anchor="middle" style="font-family:var(--mono);font-size:18px;font-weight:700;fill:#f0c000">IDLE</text>
-            <text id="svgAluSub" x="270" y="103" text-anchor="middle" class="alu-lbl">64-bit</text>
-          </g>
-
-          <!-- Salidas -->
-          <g id="nodeRax" class="alu-node">
-            <rect x="418" y="20" width="108" height="44" rx="8"/>
-            <text x="428" y="37" class="alu-lbl">rax (ret)</text>
-            <text id="svgRax" x="428" y="54" class="alu-val">0</text>
-          </g>
-          <g id="nodeRdx" class="alu-node">
-            <rect x="418" y="84" width="108" height="44" rx="8"/>
-            <text x="428" y="101" class="alu-lbl">rdx (hi/rem)</text>
-            <text id="svgRdx" x="428" y="118" class="alu-val">0</text>
-          </g>
-        </svg>
-      </section>
-
-      <section class="panel">
-        <h2 class="section-title">
-          Registros x86_64 (64-bit)
-          <span class="sub mono" id="stepCounter">Paso 0</span>
-        </h2>
-        <div class="reg-list" id="regList"></div>
-        <div class="bits64-wrap">
-          <div class="bits64-head">
-            <span>rax en binario (64 bits · bit 63 = signo)</span>
-            <span id="raxSignTag">signo +</span>
+        <div class="program-grid">
+          <div>
+            <div class="byte-strip" id="byteStrip"></div>
+            <div class="asm-list" id="asmList"></div>
           </div>
-          <div class="bits64-grid" id="raxBits64"></div>
+          <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:14px">
+            <div class="mono" style="font-size:11px;color:var(--mint);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">
+              Por qué se encienden los foquitos (RFLAGS)
+            </div>
+            <div id="flagWhy" style="font-size:13.5px;color:var(--muted);line-height:1.55"></div>
+          </div>
         </div>
       </section>
 
-      <section class="panel">
-        <h2 class="section-title">
-          RFLAGS
-          <span class="sub">banderas aritméticas (? = indefinida)</span>
-        </h2>
-        <div class="flags-grid" id="flagsGrid"></div>
-        <div class="flag-why" id="flagWhy"></div>
-      </section>
-
-      <div class="status-box" id="statusBox"></div>
+      <!-- 3. Microscopio de bits (opcional, desplegable para no abrumar) -->
+      <details class="tech-drawer">
+        <summary>Microscopio avanzado: bits de ModR/M y los 64 bits de rax</summary>
+        <div id="modrmContainer"></div>
+        <div style="margin-top:14px">
+          <div class="mono" style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between">
+            <span>rax en binario (64 bits · bit 63 = signo)</span>
+            <span id="raxSignTag"></span>
+          </div>
+          <div class="bits64-grid" id="raxBits64"></div>
+        </div>
+      </details>
     </div>
-  </div>
 
+    <!-- 1/3 Derecho: Ventana auxiliar Guía paso a paso / Glosario -->
     <aside class="guide-panel" id="guidePanel" aria-live="polite">
       <div class="side-tabs" id="sideTabs">
         <button class="side-tab active" data-tab="guide">Guía paso a paso</button>
         <button class="side-tab" data-tab="glossary">Glosario</button>
       </div>
 
-      <div id="tabGuide" style="display:flex;flex-direction:column;gap:14px">
-        <div class="guide-head">
-          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px">
-            <span class="guide-badge" id="guideBadge">Inicio · Paso 0</span>
-            <span class="mono" style="font-size:11px;color:var(--dim)">Guía · 1/3</span>
-          </div>
-          <h2 class="guide-title" id="guideTitle">La CPU está lista para arrancar</h2>
+      <div id="tabGuide" style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span class="guide-badge" id="guideBadge">Inicio · Paso 0</span>
+          <span class="mono" style="font-size:11px;color:var(--dim)">Atajos: ← / →</span>
         </div>
+        <h2 class="guide-title" id="guideTitle">La CPU está lista para arrancar</h2>
         <p class="guide-story" id="guideStory"></p>
         <div class="fde-grid">
           <div class="fde-card fetch"><b>1 · Fetch (Leer bytes)</b><span id="guideFetch"></span></div>
           <div class="fde-card decode"><b>2 · Decode (Entender)</b><span id="guideDecode"></span></div>
-          <div class="fde-card exec"><b>3 · Execute (Cambios)</b><span id="guideExec"></span></div>
+          <div class="fde-card exec"><b>3 · Execute (Qué cambió)</b><span id="guideExec"></span></div>
         </div>
         <div class="guide-log" id="guideLog"></div>
       </div>
 
       <div id="tabGlossary" hidden style="display:none;flex-direction:column;gap:10px">
-        <input class="gloss-search" id="emuGlossSearch" type="search" placeholder="Buscar: rax, rdi, rsi, ALU, CF, ModR/M…">
+        <input class="gloss-search" id="emuGlossSearch" type="search" placeholder="Buscar: rax, rdi, rsi, ALU, CF…">
         <div class="gloss-list" id="emuGlossList"></div>
       </div>
     </aside>
@@ -681,7 +619,7 @@
 </main>
 
 <footer class="foot">
-  <b>Dentro del silicio</b> · learning-assembler · Aritmética exacta de 64 bits con <code>BigInt</code> · 100% offline.
+  <b>Dentro del silicio</b> · Simulador visual x86_64 · <a href="challenges.html">Ir a Retos de Ingeniería Inversa →</a>
 </footer>
 
 <script type="module">
@@ -705,18 +643,9 @@
 
   const params = new URLSearchParams(window.location.search);
   let currentKey = PROGRAMS[params.get("prog")] ? params.get("prog") : "add";
-  let blindRE = false;
-  let showGuide = true;
 
   const inputA = document.getElementById("inputA");
   const inputB = document.getElementById("inputB");
-  const reBox = document.getElementById("reBox");
-  const reFeedback = document.getElementById("reFeedback");
-  const btnBlindRE = document.getElementById("btnBlindRE");
-  const btnToggleGuide = document.getElementById("btnToggleGuide");
-  const guidePanel = document.getElementById("guidePanel");
-  const emuLayout = document.getElementById("emuLayout");
-
   inputA.value = PROGRAMS[currentKey].defaultA;
   inputB.value = PROGRAMS[currentKey].defaultB;
 
@@ -731,6 +660,16 @@
     }
   }
 
+  function shortHex(v) {
+    const h = fmtHex64(v);
+    return h.slice(0, 6) + "…" + h.slice(-4);
+  }
+
+  function shortDec(v) {
+    const s = toI64(v).toString();
+    return s.length > 11 ? s.slice(0, 10) + "…" : s;
+  }
+
   function resetCPU() {
     cpu.load(currentKey, parseInput(inputA), parseInput(inputB));
     render();
@@ -739,7 +678,6 @@
   function renderPills() {
     const wrap = document.getElementById("progPills");
     wrap.innerHTML = "";
-    wrap.hidden = blindRE;
     for (const [key, prog] of Object.entries(PROGRAMS)) {
       const btn = document.createElement("button");
       btn.className = "pill-btn" + (key === currentKey ? " active" : "");
@@ -758,20 +696,85 @@
     }
   }
 
+  function setClass(id, base, mod) {
+    document.getElementById(id).setAttribute("class", mod ? `${base} ${mod}` : base);
+  }
+
   function render() {
     const prog = cpu.program;
     const insList = disassembleAll(cpu.bytes);
     const activeIns = cpu.peekInstruction();
+    const shownIns = cpu.lastInstruction || activeIns;
     const activeStart = activeIns ? activeIns.offset : -1;
     const activeEnd = activeIns ? activeIns.offset + activeIns.length : -1;
 
+    // Traductor decimal -> hex en barra superior
+    document.getElementById("hexA").textContent = fmtHex64(cpu.regs.rdi);
+    document.getElementById("hexB").textContent = fmtHex64(cpu.regs.rsi);
+
     document.getElementById("memMeta").textContent = `${cpu.bytes.length} bytes · ${insList.length} instrucciones`;
-    document.getElementById("stepCounter").textContent = `Paso ${cpu.stepCount}`;
+    document.getElementById("stepCounter").textContent = cpu.fault
+      ? `Paso ${cpu.stepCount} · ¡Alarma #DE!`
+      : cpu.halted
+      ? `Paso ${cpu.stepCount} · Programa terminado`
+      : `Paso ${cpu.stepCount} · rip = +${cpu.regs.rip}`;
+
     document.getElementById("btnStep").disabled = cpu.halted;
     document.getElementById("btnRun").disabled = cpu.halted;
     document.getElementById("btnBack").disabled = !cpu.canStepBack();
 
-    // 1. Tira de bytes
+    // 1. Mapa vivo SVG de la computadora
+    document.getElementById("svgRip").textContent = cpu.halted ? "FIN (ret)" : `offset +${cpu.regs.rip}`;
+    const displayIns = cpu.lastInstruction || activeIns;
+    document.getElementById("svgBytes").textContent = displayIns ? displayIns.raw.map(fmtHex8).join(" ") : "—";
+    document.getElementById("svgBytesHint").textContent = cpu.lastInstruction ? `ejecutados en +${cpu.lastInstruction.offset}` : "listos para leer";
+    document.getElementById("svgIns").textContent = displayIns ? displayIns.mnemonic : "—";
+    document.getElementById("svgInsDesc").textContent = cpu.lastInstruction ? "orden ejecutada" : "esperando «Paso →»";
+
+    document.getElementById("svgRdi").textContent = shortDec(cpu.regs.rdi);
+    document.getElementById("svgRdiHex").textContent = shortHex(cpu.regs.rdi);
+    document.getElementById("svgRsi").textContent = shortDec(cpu.regs.rsi);
+    document.getElementById("svgRsiHex").textContent = shortHex(cpu.regs.rsi);
+    document.getElementById("svgRax").textContent = shortDec(cpu.regs.rax);
+    document.getElementById("svgRaxHex").textContent = shortHex(cpu.regs.rax);
+    document.getElementById("svgRdx").textContent = shortDec(cpu.regs.rdx);
+    document.getElementById("svgRdxHex").textContent = shortHex(cpu.regs.rdx);
+    document.getElementById("svgRsp").textContent = "0x" + toU64(cpu.regs.rsp).toString(16);
+
+    const lastIns = cpu.lastInstruction;
+    const aluSymbols = { mov: "COPIAR", add: "SUMA (+)", sub: "RESTA (−)", imul: "MULT (×)", cqo: "SIGNO", idiv: "DIV (÷)", lea: "LEA (+)", ret: "FIN" };
+    document.getElementById("svgAluOp").textContent = cpu.fault ? "#DE" : lastIns ? (aluSymbols[lastIns.kind] || lastIns.kind) : "LISTA";
+    document.getElementById("svgAluEq").textContent = cpu.fault
+      ? "división inválida"
+      : lastIns
+      ? lastIns.mnemonic
+      : "pulsa «Paso →»";
+
+    const usesRdi = lastIns && (lastIns.src === "rdi" || lastIns.base === "rdi");
+    const usesRsi = lastIns && (lastIns.src === "rsi" || lastIns.index === "rsi");
+    setClass("mFetch", "m-node", lastIns ? "mint" : "");
+    setClass("mControl", "m-node", lastIns ? "mint" : "");
+    setClass("wireRamCtrl", "bus-wire", lastIns ? "mint" : "");
+    setClass("wireCtrlCpu", "bus-wire", lastIns ? "mint" : "");
+    setClass("nodeRdi", "m-node", usesRdi ? "src" : "");
+    setClass("wireRdi", "bus-wire", usesRdi ? "src" : "");
+    setClass("nodeRsi", "m-node", usesRsi ? "src" : "");
+    setClass("wireRsi", "bus-wire", usesRsi ? "src" : "");
+    setClass("nodeAlu", "m-node", cpu.fault ? "fault" : lastIns ? "active" : "");
+    setClass("nodeRax", "m-node", cpu.lastChanged.has("rax") ? "active" : "");
+    setClass("wireAluRax", "bus-wire", cpu.lastChanged.has("rax") ? "active" : "");
+    setClass("nodeRdx", "m-node", cpu.lastChanged.has("rdx") ? "active" : "");
+    setClass("wireAluRdx", "bus-wire", cpu.lastChanged.has("rdx") ? "active" : "");
+    setClass("nodeRsp", "m-node", cpu.lastChanged.has("rsp") ? "active" : "");
+
+    // LEDs RFLAGS en el SVG
+    for (const k of ["ZF", "SF", "OF", "CF"]) {
+      const v = cpu.flags[k];
+      document.getElementById(`val${k}`).textContent = v === null ? "?" : String(v);
+      setClass(`led${k}`, "led-pill", v === null ? "undef" : v === 1 ? "on" : "");
+    }
+
+    // 2. Tira de bytes y desensamblado en vivo
     const strip = document.getElementById("byteStrip");
     strip.innerHTML = "";
     let byteOffset = 0;
@@ -779,16 +782,14 @@
       for (const part of ins.parts) {
         const isActive = byteOffset >= activeStart && byteOffset < activeEnd;
         const chip = document.createElement("div");
-        const roleClass = blindRE ? "" : part.role;
-        chip.className = `byte-chip ${roleClass}` + (isActive ? " active" : "");
+        chip.className = `byte-chip ${part.role}` + (isActive ? " active" : "");
         chip.title = `offset +${byteOffset}: 0x${fmtHex8(part.byte)} = ${fmtBin8(part.byte)}`;
-        chip.innerHTML = `<span class="hex">${fmtHex8(part.byte)}</span><span class="role">${blindRE ? `+${byteOffset}` : part.label}</span>`;
+        chip.innerHTML = `<span class="hex">${fmtHex8(part.byte)}</span><span class="role">${part.label}</span>`;
         strip.appendChild(chip);
         byteOffset += 1;
       }
     }
 
-    // 2. Desensamblado
     const asmList = document.getElementById("asmList");
     asmList.innerHTML = "";
     for (const ins of insList) {
@@ -800,104 +801,46 @@
         <span class="asm-ptr">${isCur ? "▶" : ""}</span>
         <span class="asm-off">+${ins.offset}</span>
         <span class="asm-bytes">${ins.raw.map(fmtHex8).join(" ")}</span>
-        <span class="asm-mnem">${blindRE ? "<span class='tok-com'>??? (oculto en modo RE)</span>" : highlightCode(ins.mnemonic, "asm")}</span>
+        <span class="asm-mnem">${highlightCode(ins.mnemonic, "asm")}</span>
       `;
       asmList.appendChild(row);
     }
 
-    // 3. Decodificador en vivo
-    const shownIns = activeIns || cpu.lastInstruction;
-    const decodeTag = document.getElementById("decodeTag");
-    const decodeText = document.getElementById("decodeText");
+    // Explicación de RFLAGS
+    const flagWhy = document.getElementById("flagWhy");
+    const activeReasons = ["ZF", "SF", "OF", "CF"]
+      .filter((k) => cpu.flags[k] === 1 || cpu.flags[k] === null)
+      .map((k) => `<div><b style="color:var(--gold)">${k}=${cpu.flags[k] === null ? "?" : 1}</b>: ${cpu.flagReasons[k]}</div>`);
+    flagWhy.innerHTML = activeReasons.length
+      ? activeReasons.join("")
+      : "Ningún foquito está encendido todavía (todos valen 0). Prueba <code>add</code> con <b>-1</b> y <b>1</b> para ver encenderse <b>ZF</b> y <b>CF</b>.";
+
+    // 3. Microscopio (ModR/M + 64-bit RAX)
     const modrmContainer = document.getElementById("modrmContainer");
     modrmContainer.innerHTML = "";
-
-    if (blindRE) {
-      decodeTag.textContent = "Oculto (Modo RE ciego)";
-      decodeText.textContent = "Observa cómo cambian RAX, RDX y RFLAGS al variar rdi/rsi, y examina el byte de opcode en .text antes de responder arriba.";
-    } else if (shownIns) {
-      decodeTag.textContent = activeIns ? `Siguiente en RIP=+${shownIns.offset}: ${shownIns.mnemonic}` : `Última: ${shownIns.mnemonic}`;
-      decodeText.textContent = shownIns.detail;
-      if (shownIns.modrm) {
-        const m = shownIns.modrm;
-        const regLabel = shownIns.kind === "idiv" ? "/7 (extensión IDIV)" : REG_NAMES[m.reg];
-        const rmLabel = shownIns.kind === "lea" ? "SIB siguiente" : REG_NAMES[m.rm];
-        const modLabel = m.mod === 3 ? "11 = registro" : "00 = memoria [SIB]";
-        modrmContainer.innerHTML = `
-          <div style="margin-top:12px;font-family:var(--mono);font-size:12px;color:var(--muted)">
-            Byte ModR/M = <b>0x${fmtHex8(m.byte)}</b> = <b>${m.modBits} ${m.regBits} ${m.rmBits}</b>
-          </div>
-          <div class="modrm-box">
-            <div class="modrm-field"><div class="k">mod (2b)</div><div class="b">${m.modBits}</div><div class="v">${modLabel}</div></div>
-            <div class="modrm-field"><div class="k">reg (3b)</div><div class="b">${m.regBits}</div><div class="v">${regLabel}</div></div>
-            <div class="modrm-field"><div class="k">rm (3b)</div><div class="b">${m.rmBits}</div><div class="v">${rmLabel}</div></div>
-          </div>
-        `;
-      }
-    }
-
-    // 4. Registros
-    const regMeta = [
-      { key: "rax", hint: "retorno / acumulador" },
-      { key: "rdi", hint: "arg 1 (a)" },
-      { key: "rsi", hint: "arg 2 (b)" },
-      { key: "rdx", hint: "extensión signo / residuo" },
-      { key: "rip", hint: "puntero de instrucción" },
-      { key: "rsp", hint: "puntero de pila" },
-    ];
-    const regList = document.getElementById("regList");
-    regList.innerHTML = "";
-    for (const r of regMeta) {
-      const val = cpu.regs[r.key];
-      const dec = r.key === "rip" || r.key === "rsp" ? val.toString() : toI64(val).toString();
-      const row = document.createElement("div");
-      row.className = "reg-row" + (cpu.lastChanged.has(r.key) ? " changed" : "");
-      row.innerHTML = `
-        <span class="reg-name">${r.key}</span>
-        <div>
-          <div class="reg-dec">${dec}</div>
-          <div style="font-size:11px;color:var(--dim)">${r.hint}</div>
+    if (shownIns && shownIns.modrm) {
+      const m = shownIns.modrm;
+      const regLabel = shownIns.kind === "idiv" ? "/7 (IDIV)" : REG_NAMES[m.reg];
+      const rmLabel = shownIns.kind === "lea" ? "SIB siguiente" : REG_NAMES[m.rm];
+      const modLabel = m.mod === 3 ? "11 = registro" : "00 = [SIB]";
+      modrmContainer.innerHTML = `
+        <div class="mono" style="font-size:12px;color:var(--muted)">
+          Byte ModR/M de <b>${shownIns.mnemonic}</b> = <b>0x${fmtHex8(m.byte)}</b> = <b>${m.modBits} ${m.regBits} ${m.rmBits}</b>
         </div>
-        <span class="reg-hex">${fmtHex64(val)}</span>
+        <div class="modrm-box">
+          <div class="modrm-field"><div class="k">mod (2b)</div><div class="b">${m.modBits}</div><div class="v">${modLabel}</div></div>
+          <div class="modrm-field"><div class="k">reg (3b)</div><div class="b">${m.regBits}</div><div class="v">${regLabel}</div></div>
+          <div class="modrm-field"><div class="k">rm (3b)</div><div class="b">${m.rmBits}</div><div class="v">${rmLabel}</div></div>
+        </div>
       `;
-      regList.appendChild(row);
+    } else {
+      modrmContainer.innerHTML = `<div class="mono" style="font-size:12px;color:var(--dim)">Esta instrucción (${shownIns ? shownIns.mnemonic : "—"}) no lleva byte ModR/M.</div>`;
     }
 
-    // 4b. Diagrama SVG de flujo de datos (ALU)
-    const fmtShort = (v) => {
-      const s = toI64(v).toString();
-      return s.length > 10 ? s.slice(0, 9) + "…" : s;
-    };
-    document.getElementById("svgRdi").textContent = fmtShort(cpu.regs.rdi);
-    document.getElementById("svgRsi").textContent = fmtShort(cpu.regs.rsi);
-    document.getElementById("svgRax").textContent = fmtShort(cpu.regs.rax);
-    document.getElementById("svgRdx").textContent = fmtShort(cpu.regs.rdx);
-
-    const lastIns = cpu.lastInstruction;
-    const aluSymbols = { mov: "MOV", add: "ADD (+)", sub: "SUB (−)", imul: "IMUL (×)", cqo: "CQO", idiv: "IDIV (÷)", lea: "LEA (+)", ret: "RET" };
-    const opLabel = blindRE && lastIns ? "OP ???" : lastIns ? (aluSymbols[lastIns.kind] || lastIns.kind.toUpperCase()) : "LISTO";
-    document.getElementById("svgAluOp").textContent = opLabel;
-    document.getElementById("aluOpTag").textContent = lastIns ? (blindRE ? "ejecutado" : lastIns.mnemonic) : "esperando";
-    document.getElementById("svgAluSub").textContent = cpu.fault ? "#DE FAULT" : cpu.halted ? "retornado" : "64-bit";
-
-    const setClass = (id, base, mod) => { document.getElementById(id).setAttribute("class", mod ? `${base} ${mod}` : base); };
-    const usesRdi = lastIns && (lastIns.src === "rdi" || lastIns.base === "rdi");
-    const usesRsi = lastIns && (lastIns.src === "rsi" || lastIns.index === "rsi");
-    setClass("nodeRdi", "alu-node", usesRdi ? "src" : "");
-    setClass("wireRdi", "alu-wire", usesRdi ? "src" : "");
-    setClass("nodeRsi", "alu-node", usesRsi ? "src" : "");
-    setClass("wireRsi", "alu-wire", usesRsi ? "src" : "");
-    setClass("nodeAlu", "alu-node", lastIns ? "active" : "");
-    setClass("nodeRax", "alu-node", cpu.lastChanged.has("rax") ? "active" : "");
-    setClass("wireRax", "alu-wire", cpu.lastChanged.has("rax") ? "active" : "");
-    setClass("nodeRdx", "alu-node", cpu.lastChanged.has("rdx") ? "active" : "");
-    setClass("wireRdx", "alu-wire", cpu.lastChanged.has("rdx") ? "active" : "");
-
-    // 4c. Vista binaria 64-bit de RAX
     const raxBin = toU64(cpu.regs.rax).toString(2).padStart(64, "0");
     const isNeg = raxBin[0] === "1";
     document.getElementById("raxSignTag").textContent = isNeg ? "bit 63 = 1 (negativo)" : "bit 63 = 0 (no negativo)";
-    document.getElementById("raxSignTag").style.color = isNeg ? "var(--red)" : "var(--green)";
+    document.getElementById("raxSignTag").style.color = isNeg ? "var(--red)" : "var(--mint)";
     const bitsWrap = document.getElementById("raxBits64");
     bitsWrap.innerHTML = "";
     for (let i = 0; i < 64; i += 8) {
@@ -915,90 +858,48 @@
       bitsWrap.appendChild(span);
     }
 
-    // 5. RFLAGS
-    const flagMeta = [
-      { key: "ZF", label: "Zero" },
-      { key: "SF", label: "Sign" },
-      { key: "OF", label: "Overflow" },
-      { key: "CF", label: "Carry" },
-    ];
-    const flagsGrid = document.getElementById("flagsGrid");
-    flagsGrid.innerHTML = "";
-    for (const f of flagMeta) {
-      const v = cpu.flags[f.key];
-      const isUndef = v === null;
-      const on = v === 1;
-      const box = document.createElement("div");
-      box.className = "flag-box" + (isUndef ? " undef" : on ? " on" : "");
-      box.title = cpu.flagReasons[f.key];
-      box.innerHTML = `<div class="fn">${f.key} · ${f.label}</div><div class="fv">${isUndef ? "?" : v}</div>`;
-      flagsGrid.appendChild(box);
-    }
-
-    const flagWhy = document.getElementById("flagWhy");
-    const activeReasons = flagMeta
-      .filter((f) => cpu.flags[f.key] === 1 || cpu.flags[f.key] === null)
-      .map((f) => `<b>${f.key}=${cpu.flags[f.key] === null ? "?" : 1}</b>: ${cpu.flagReasons[f.key]}`);
-    flagWhy.innerHTML = activeReasons.length
-      ? activeReasons.join(" · ")
-      : "Todas las banderas están en 0 (ninguna condición activa en este paso).";
-
-    // 6. Estado / Verificación
+    // 4. Banner de estado
     const statusBox = document.getElementById("statusBox");
     statusBox.className = "status-box";
     if (cpu.fault) {
       statusBox.classList.add("fault");
-      statusBox.innerHTML = `<b>Excepción de CPU:</b> ${cpu.fault}`;
+      statusBox.innerHTML = `<b>Alarma de hardware:</b> ${cpu.fault}`;
     } else if (cpu.halted) {
       const a = parseInput(inputA);
       const b = parseInput(inputB);
       const got = toI64(cpu.regs.rax);
       const exp = prog.expected(a, b);
-      const rem = !blindRE && currentKey === "div" ? ` · residuo en <code>rdx</code> = <b>${toI64(cpu.regs.rdx)}</b>` : "";
+      const rem = currentKey === "div" ? ` · residuo en <code>rdx</code> = <b>${toI64(cpu.regs.rdx)}</b>` : "";
       statusBox.classList.add("ok");
-      statusBox.innerHTML = blindRE
-        ? `<b>Función terminada:</b> <code>rax</code> = <b>${got}</b> (<code>rdx</code> = ${toI64(cpu.regs.rdx)}). ¿Ya dedujiste qué operación es?`
-        : `<b>Función terminada (ret):</b> <code>rax</code> = <b>${got}</b>${rem} · Oráculo (${prog.expr}): <b>${exp}</b> (${got === exp ? "coincide ✓" : "difiere"})`;
+      statusBox.innerHTML = `<b>¡Terminado!</b> Resultado en <code>rax</code> = <b>${got}</b> (<code>${fmtHex64(cpu.regs.rax)}</code>)${rem} · Esperado (${prog.expr}): <b>${exp}</b> ✓`;
     } else {
-      statusBox.innerHTML = `Listo en <code>rip = +${cpu.regs.rip}</code>. Usa <b>Paso →</b> (o teclas <code>←</code> / <code>→</code>) para avanzar o retroceder.`;
+      statusBox.innerHTML = `Listo en <b>RAM offset +${cpu.regs.rip}</b>. Pulsa el botón amarillo <b>Paso →</b> para ver viajar los datos por la computadora.`;
     }
 
-    // 7. Ventana auxiliar: guía paso a paso (1/3 derecho)
-    guidePanel.hidden = !showGuide;
-    emuLayout.classList.toggle("no-guide", !showGuide);
-    if (showGuide) {
-      const g = explainState(cpu, blindRE);
-      document.getElementById("guideBadge").textContent = g.badge;
-      document.getElementById("guideTitle").textContent = g.title;
-      document.getElementById("guideStory").textContent = g.story;
-      document.getElementById("guideFetch").textContent = g.fetch;
-      document.getElementById("guideDecode").textContent = g.decode;
-      document.getElementById("guideExec").textContent = g.execute;
+    // 5. Ventana auxiliar 1/3 (Guía paso a paso)
+    const g = explainState(cpu, false);
+    document.getElementById("guideBadge").textContent = g.badge;
+    document.getElementById("guideTitle").textContent = g.title;
+    document.getElementById("guideStory").textContent = g.story;
+    document.getElementById("guideFetch").textContent = g.fetch;
+    document.getElementById("guideDecode").textContent = g.decode;
+    document.getElementById("guideExec").textContent = g.execute;
 
-      const logWrap = document.getElementById("guideLog");
-      logWrap.innerHTML = "";
-      if (!cpu.trace.length) {
-        logWrap.innerHTML = `<span style="color:var(--dim)">Bitácora: pulsa el botón amarillo «Paso →» para registrar cada instrucción ejecutada.</span>`;
-      } else {
-        cpu.trace.forEach((t, i) => {
-          const pill = document.createElement("span");
-          pill.className = "log-pill" + (i === cpu.trace.length - 1 ? " latest" : "");
-          pill.textContent = blindRE
-            ? `Paso ${t.step}: ??? → rax=${t.rax}`
-            : `Paso ${t.step}: ${t.mnemonic} → rax=${t.rax}`;
-          logWrap.appendChild(pill);
-        });
-      }
+    const logWrap = document.getElementById("guideLog");
+    logWrap.innerHTML = "";
+    if (!cpu.trace.length) {
+      logWrap.innerHTML = `<span style="color:var(--dim)">Bitácora: aquí aparecerá cada paso cuando pulses «Paso →».</span>`;
+    } else {
+      cpu.trace.forEach((t, i) => {
+        const pill = document.createElement("span");
+        pill.className = "log-pill" + (i === cpu.trace.length - 1 ? " latest" : "");
+        pill.textContent = `Paso ${t.step}: ${t.mnemonic} → rax=${t.rax}`;
+        logWrap.appendChild(pill);
+      });
     }
   }
 
-  btnToggleGuide.addEventListener("click", () => {
-    showGuide = !showGuide;
-    btnToggleGuide.classList.toggle("active", showGuide);
-    render();
-  });
-
-  // Pestañas Guía | Glosario dentro del panel 1/3
+  // Pestañas Guía | Glosario
   const tabGuide = document.getElementById("tabGuide");
   const tabGlossary = document.getElementById("tabGlossary");
   const emuGlossSearch = document.getElementById("emuGlossSearch");
@@ -1014,10 +915,6 @@
       g.detail.toLowerCase().includes(q)
     );
     emuGlossList.innerHTML = "";
-    if (!items.length) {
-      emuGlossList.innerHTML = `<div style="color:var(--dim);font-family:var(--mono);font-size:12px">Sin coincidencias para «${q}».</div>`;
-      return;
-    }
     for (const item of items) {
       const div = document.createElement("div");
       div.className = "gloss-item";
@@ -1026,7 +923,7 @@
           <span class="gloss-term">${item.term}</span>
           <span class="gloss-cat">${item.category}</span>
         </div>
-        ${item.origin ? `<div style="font-family:var(--mono);font-size:10.5px;color:var(--cyan);margin-bottom:5px">${item.origin}</div>` : ""}
+        ${item.origin ? `<div style="font-family:var(--mono);font-size:10.5px;color:var(--cyan);margin-bottom:4px">${item.origin}</div>` : ""}
         <p class="gloss-short">${item.short}</p>
         <p class="gloss-detail">${item.detail}</p>
       `;
@@ -1042,58 +939,18 @@
     tabGuide.style.display = isGloss ? "none" : "flex";
     tabGlossary.hidden = !isGloss;
     tabGlossary.style.display = isGloss ? "flex" : "none";
-    if (isGloss) {
-      renderEmuGlossary();
-      emuGlossSearch.focus();
-    }
+    if (isGloss) { renderEmuGlossary(); emuGlossSearch.focus(); }
   });
 
   emuGlossSearch.addEventListener("input", renderEmuGlossary);
   renderEmuGlossary();
 
-  function startMystery() {
-    const pool = ["add", "sub", "mul", "div", "add_lea"];
-    const next = pool[Math.floor(Math.random() * pool.length)];
-    currentKey = next;
-    reFeedback.textContent = "Nueva función cargada. Prueba entradas distintas (ej. a=10, b=3 o a=-1, b=1) y observa los bytes.";
-    resetCPU();
-  }
-
-  btnBlindRE.addEventListener("click", () => {
-    blindRE = !blindRE;
-    btnBlindRE.classList.toggle("active", blindRE);
-    reBox.hidden = !blindRE;
-    reFeedback.textContent = "";
-    renderPills();
-    if (blindRE) startMystery();
-    else render();
-  });
-
-  document.getElementById("reChoices").addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-guess]");
-    if (!btn) return;
-    const guess = btn.dataset.guess;
-    if (guess === currentKey) {
-      blindRE = false;
-      btnBlindRE.classList.remove("active");
-      reBox.hidden = true;
-      renderPills();
-      render();
-      const statusBox = document.getElementById("statusBox");
-      statusBox.className = "status-box ok";
-      statusBox.innerHTML = `<b>¡Correcto!</b> Era <b>${PROGRAMS[currentKey].title}</b> (${PROGRAMS[currentKey].bytes.map(fmtHex8).join(" ")}). Desensamblado revelado.`;
-    } else {
-      reFeedback.textContent = `No es ${guess}. Pista: prueba una entrada que separe las hipótesis (por ejemplo a=10, b=3) y mira el byte de opcode.`;
-    }
-  });
-
-  document.getElementById("btnNewMystery").addEventListener("click", startMystery);
   document.getElementById("btnStep").addEventListener("click", () => { cpu.step(); render(); });
   document.getElementById("btnBack").addEventListener("click", () => { cpu.stepBack(); render(); });
   document.getElementById("btnRun").addEventListener("click", () => { cpu.run(); render(); });
   document.getElementById("btnReset").addEventListener("click", resetCPU);
-  inputA.addEventListener("change", resetCPU);
-  inputB.addEventListener("change", resetCPU);
+  inputA.addEventListener("input", resetCPU);
+  inputB.addEventListener("input", resetCPU);
 
   document.querySelectorAll(".preset-btn[data-a]").forEach((btn) => {
     btn.addEventListener("click", () => {
