@@ -220,6 +220,53 @@
     border-radius: 8px;
     padding: 8px 10px;
   }
+
+  /* Diagrama visual de evolución y rebanadas de RAX */
+  .reg-anatomy {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 22px;
+  }
+  .reg-anatomy h3 {
+    margin: 0 0 6px;
+    font-family: var(--sans);
+    font-size: 16px;
+  }
+  .reg-anatomy p {
+    margin: 0 0 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .slice-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    text-align: center;
+  }
+  .slice-bar {
+    padding: 7px 6px;
+    border-radius: 8px;
+    font-weight: 700;
+    border: 1px solid transparent;
+  }
+  .slice-rax { grid-column: 1 / 9; background: rgba(240, 192, 0, 0.12); border-color: rgba(240, 192, 0, 0.45); color: var(--gold); }
+  .slice-eax { grid-column: 5 / 9; background: rgba(77, 171, 247, 0.12); border-color: rgba(77, 171, 247, 0.45); color: var(--blue); }
+  .slice-ax  { grid-column: 7 / 9; background: rgba(177, 151, 252, 0.14); border-color: rgba(177, 151, 252, 0.45); color: var(--purple); }
+  .slice-ah  { grid-column: 7 / 8; background: rgba(255, 146, 43, 0.14); border-color: rgba(255, 146, 43, 0.45); color: var(--orange); }
+  .slice-al  { grid-column: 8 / 9; background: rgba(105, 219, 124, 0.14); border-color: rgba(105, 219, 124, 0.45); color: var(--green); }
+  .gloss-origin {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    background: #070a10;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
 </style>
 </head>
 <body>
@@ -368,6 +415,24 @@
         ¿Qué es <code>rax</code>, <code>rdi</code>, <code>rsi</code>, la <code>ALU</code> o un byte <code>ModR/M</code>?
         Busca cualquier término en lenguaje claro.
       </p>
+    </div>
+
+    <div class="reg-anatomy">
+      <h3>¿De dónde vienen nombres como <code>rax</code>? (50 años de historia en un solo registro)</h3>
+      <p>
+        <b>1974 (8080, 8b):</b> <code>A</code> (Accumulator) →
+        <b>1978 (8086, 16b):</b> <code>AX</code> →
+        <b>1985 (386, 32b):</b> <code>EAX</code> (Extended) →
+        <b>2003 (AMD64, 64b):</b> <code>RAX</code> (Register).
+        Todos son rebanadas anidadas del <b>mismo registro físico</b> de 64 bits:
+      </p>
+      <div class="slice-grid">
+        <div class="slice-bar slice-rax">rax · 64 bits (bits 63..0) · AMD64 (2003)</div>
+        <div class="slice-bar slice-eax">eax · 32 bits (bits 31..0) · 386 (1985)</div>
+        <div class="slice-bar slice-ax">ax · 16b (15..0) · 8086</div>
+        <div class="slice-bar slice-ah">ah · 8b</div>
+        <div class="slice-bar slice-al">al · 8b</div>
+      </div>
     </div>
 
     <div class="ladder-controls">
@@ -575,6 +640,7 @@
       card.innerHTML = `
         <span class="sim-tag">${item.category}</span>
         <h3 class="mono" style="color:var(--gold)">${item.term}</h3>
+        ${item.origin ? `<div class="gloss-origin">${item.origin}</div>` : ""}
         <p style="color:var(--fg);font-weight:500">${item.short}</p>
         <p style="font-size:13px">${item.detail}</p>
       `;
