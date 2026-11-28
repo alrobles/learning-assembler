@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini-Emulador x86_64 · Dentro del silicio</title>
 <meta name="description" content="Emulador didáctico de x86_64 a nivel de bytes: observa Fetch, Decode (REX, Opcode, ModR/M) y Execute paso a paso sobre registros de 64 bits y RFLAGS.">
-<meta name="theme-color" content="#05070b">
+<meta name="theme-color" content="#060e10">
 <link rel="stylesheet" href="css/theme.css">
 <style>
   main.emu-wrap {
@@ -46,7 +46,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #070a10;
+    background: var(--surface-2);
     border: 1px solid var(--line2);
     border-radius: var(--radius-sm);
     padding: 6px 12px;
@@ -54,8 +54,8 @@
   .field label {
     font-family: var(--mono);
     font-size: 12.5px;
-    color: var(--blue);
-    font-weight: 600;
+    color: var(--mint);
+    font-weight: 700;
   }
   .field input {
     width: 148px;
@@ -202,17 +202,17 @@
     gap: 12px;
     padding: 10px 12px;
     border-radius: 10px;
-    background: #070a10;
+    background: var(--surface-2);
     border: 1px solid var(--line);
     font-family: var(--mono);
     transition: border-color 0.2s ease, background 0.2s ease;
   }
   .reg-row.changed {
     border-color: var(--gold);
-    background: rgba(240, 192, 0, 0.09);
+    background: color-mix(in srgb, var(--gold) 12%, var(--surface-2));
     animation: regPulse 0.45s ease-out;
   }
-  .reg-name { font-weight: 700; color: var(--tok-reg); font-size: 13.5px; }
+  .reg-name { font-weight: 700; color: var(--mint); font-size: 13.5px; }
   .reg-dec { font-size: 14px; color: var(--fg); font-weight: 600; }
   .reg-hex { font-size: 12px; color: var(--dim); }
 
@@ -271,7 +271,7 @@
   /* RFLAGS */
   .flags-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .flag-box {
-    background: #070a10;
+    background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: 10px;
     padding: 10px 8px;
@@ -280,8 +280,8 @@
     cursor: help;
   }
   .flag-box.on {
-    border-color: var(--green);
-    background: rgba(105, 219, 124, 0.1);
+    border-color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 12%, var(--surface-2));
   }
   .flag-box.undef {
     border-style: dashed;
@@ -290,13 +290,13 @@
   }
   .flag-box .fn { font-size: 11px; color: var(--dim); }
   .flag-box .fv { font-size: 18px; font-weight: 700; color: var(--fg); margin: 2px 0; }
-  .flag-box.on .fv { color: var(--green); }
+  .flag-box.on .fv { color: var(--mint); }
   .flag-box.undef .fv { color: var(--orange); }
   .flag-why {
     margin-top: 10px;
     font-size: 12.5px;
     color: var(--muted);
-    background: #070a10;
+    background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: 8px;
     padding: 8px 10px;
@@ -308,25 +308,25 @@
     border-radius: var(--radius-sm);
     padding: 14px 16px;
     border: 1px solid var(--line2);
-    background: #070a10;
+    background: var(--surface-2);
     font-size: 14px;
   }
-  .status-box.ok { border-color: rgba(105, 219, 124, 0.55); background: rgba(105, 219, 124, 0.08); }
-  .status-box.fault { border-color: rgba(255, 107, 107, 0.6); background: rgba(255, 107, 107, 0.1); color: #ffd4d4; }
-  .status-box b { color: #fff; }
+  .status-box.ok { border-color: color-mix(in srgb, var(--mint) 55%, transparent); background: color-mix(in srgb, var(--mint) 10%, var(--surface-2)); }
+  .status-box.fault { border-color: rgba(244, 63, 94, 0.6); background: rgba(244, 63, 94, 0.12); color: var(--fg); }
+  .status-box b { color: var(--fg); }
 
   /* Ventana auxiliar: Guía paso a paso (1/3 derecho) */
   .guide-panel {
     position: sticky;
     top: 72px;
-    background: linear-gradient(180deg, rgba(240, 192, 0, 0.07), var(--surface));
-    border: 1px solid rgba(240, 192, 0, 0.35);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mint) 8%, var(--surface)), var(--surface));
+    border: 1px solid color-mix(in srgb, var(--mint) 38%, var(--line));
     border-radius: var(--radius);
     padding: 18px 20px;
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: 0 12px 32px -24px rgba(240, 192, 0, 0.35);
+    box-shadow: 0 14px 32px -24px rgba(0, 0, 0, 0.55);
   }
   @media (max-width: 1080px) {
     .guide-panel { position: static; }
@@ -350,16 +350,16 @@
   }
   .guide-title {
     margin: 0;
-    font-family: var(--serif);
-    font-size: 1.28rem;
+    font-family: var(--display);
+    font-size: 1.24rem;
     line-height: 1.2;
-    color: #fff;
+    color: var(--fg);
   }
   .guide-story {
     margin: 0;
     font-size: 14.5px;
     line-height: 1.62;
-    color: #dde6f0;
+    color: var(--fg);
   }
   .fde-grid {
     display: grid;
@@ -367,7 +367,7 @@
     gap: 10px;
   }
   .fde-card {
-    background: #070a10;
+    background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: 10px;
     padding: 10px 12px;
@@ -412,16 +412,16 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
-    background: #070a10;
+    background: var(--surface-2);
     padding: 4px;
-    border-radius: var(--pill);
+    border-radius: 8px;
     border: 1px solid var(--line2);
   }
   .side-tab {
     font-family: var(--mono);
     font-size: 12px;
     padding: 6px 10px;
-    border-radius: var(--pill);
+    border-radius: 6px;
     border: 0;
     background: transparent;
     color: var(--muted);
@@ -429,22 +429,22 @@
     transition: all var(--t-fast);
   }
   .side-tab.active {
-    background: var(--gold);
-    color: #05070b;
+    background: var(--mint);
+    color: #051113;
     font-weight: 700;
   }
   .gloss-search {
     width: 100%;
-    background: #070a10;
+    background: var(--surface-2);
     border: 1px solid var(--line2);
-    border-radius: 10px;
+    border-radius: 8px;
     padding: 8px 12px;
     color: var(--fg);
     font-family: var(--mono);
     font-size: 12.5px;
     outline: none;
   }
-  .gloss-search:focus { border-color: var(--gold); }
+  .gloss-search:focus { border-color: var(--mint); }
   .gloss-list {
     display: flex;
     flex-direction: column;
@@ -454,7 +454,7 @@
     padding-right: 4px;
   }
   .gloss-item {
-    background: #070a10;
+    background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: 10px;
     padding: 10px 12px;
@@ -477,10 +477,10 @@
 <header class="top">
   <a class="brand" href="index.html">
     <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#0d1117" stroke="#30363d"/>
-      <rect x="9" y="9" width="14" height="14" rx="3" fill="none" stroke="#4dabf7" stroke-width="1.8"/>
-      <circle cx="16" cy="16" r="3" fill="#f0c000"/>
-      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#9aa4b0" stroke-width="1.5" stroke-linecap="round"/>
+      <rect width="32" height="32" rx="6" fill="#071013" stroke="#27444d"/>
+      <rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#f59e0b"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
     </svg>
     <b>Dentro del <em>silicio</em></b>
     <span>Mini-Emulador x86_64</span>
@@ -489,6 +489,7 @@
   <nav class="top-nav">
     <a href="index.html">← 6 Niveles</a>
     <a href="emulator.html" class="active">Emulador</a>
+    <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
   </nav>
 </header>
 
@@ -698,6 +699,9 @@
   import { highlightCode } from "./js/highlight.js";
   import { explainState } from "./js/narrator.js";
   import { GLOSSARY } from "./js/glossary.js";
+  import { initThemeToggle } from "./js/theme.js";
+
+  initThemeToggle("btnTheme");
 
   const params = new URLSearchParams(window.location.search);
   let currentKey = PROGRAMS[params.get("prog")] ? params.get("prog") : "add";
