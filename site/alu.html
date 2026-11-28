@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Cómo suma el silicio? · Dentro del silicio</title>
+<meta name="description" content="Descubre paso a paso cómo funciona la instrucción add dentro de la ALU: desde un sumador de 1 bit (XOR y AND) hasta la cadena de acarreos de 8 bits.">
+<meta name="theme-color" content="#060e10">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  main.alu-wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 28px 22px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .alu-head h1 { font-size: clamp(1.8rem, 3.8vw, 2.5rem); margin: 0 0 8px; }
+  .alu-head p { margin: 0; color: var(--muted); max-width: 740px; font-size: 15.5px; }
+
+  /* ---------- Parte 1: Sumador de 1 bit ---------- */
+  .onebit-grid {
+    display: grid;
+    grid-template-columns: 0.95fr 1.25fr;
+    gap: 20px;
+    align-items: center;
+  }
+  @media (max-width: 900px) { .onebit-grid { grid-template-columns: 1fr; } }
+
+  .switches {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bit-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface-2);
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: border-color var(--t-fast), background var(--t-fast);
+  }
+  .bit-switch:hover { border-color: var(--mint); }
+  .bit-switch.on {
+    border-color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 12%, var(--surface-2));
+  }
+  .bit-switch .lbl { font-family: var(--mono); font-size: 13.5px; font-weight: 700; color: var(--fg); }
+  .bit-switch .sub { font-size: 12px; color: var(--muted); display: block; }
+  .bit-lamp {
+    width: 44px;
+    height: 36px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 800;
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    color: var(--dim);
+  }
+  .bit-switch.on .bit-lamp {
+    background: var(--mint);
+    border-color: var(--mint);
+    color: #051113;
+    box-shadow: 0 0 16px rgba(45, 212, 191, 0.45);
+  }
+
+  .gate-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .g-wire { stroke: #1e353d; stroke-width: 2.4; fill: none; transition: stroke 0.2s; }
+  .g-wire.on { stroke: #2dd4bf; stroke-width: 3; }
+  .g-wire.carry { stroke: #f59e0b; stroke-width: 3; }
+  .g-box rect { fill: #0e1f25; stroke: #2c4c57; stroke-width: 1.6; }
+  .g-box.on rect { stroke: #2dd4bf; fill: rgba(45, 212, 191, 0.14); }
+  .g-box.carry rect { stroke: #f59e0b; fill: rgba(245, 158, 11, 0.16); }
+  .g-txt { font-family: var(--mono); font-size: 12px; fill: #eaf4f4; font-weight: 700; }
+  .g-sub { font-family: var(--mono); font-size: 10px; fill: #84a5ab; }
+
+  .onebit-explain {
+    margin-top: 12px;
+    padding: 12px 15px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 14.5px;
+    color: var(--fg);
+  }
+  .onebit-explain b { color: var(--gold); }
+
+  /* ---------- Parte 2: Cadena de 8 bits paso a paso ---------- */
+  .adder-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .num-inputs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .mini-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line2);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .mini-field label { color: var(--mint); font-weight: 700; }
+  .mini-field input {
+    width: 78px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 4px 8px;
+    color: #eaf4f4;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    outline: none;
+  }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; align-items: center; }
+  .presets span { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+  .preset-btn {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--line2);
+    background: var(--surface-2);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .preset-btn:hover { color: var(--fg); border-color: var(--mint); }
+
+  /* Cuaderno binario de 8 columnas */
+  .notebook {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 14px;
+    overflow-x: auto;
+  }
+  .nb-grid {
+    display: grid;
+    grid-template-columns: 118px repeat(9, minmax(54px, 1fr));
+    gap: 6px;
+    align-items: center;
+    text-align: center;
+    font-family: var(--mono);
+  }
+  .nb-row-lbl {
+    text-align: left;
+    font-size: 11.5px;
+    color: #84a5ab;
+    padding-right: 6px;
+  }
+  .nb-col-head { font-size: 10.5px; color: #5f7f86; }
+  .nb-cell {
+    padding: 8px 4px;
+    border-radius: 7px;
+    background: #0d1a1f;
+    border: 1px solid #1b3138;
+    font-size: 16px;
+    font-weight: 700;
+    color: #cde3e6;
+    transition: all 0.2s ease;
+  }
+  .nb-cell.carry {
+    background: transparent;
+    border-style: dashed;
+    border-color: #213a42;
+    font-size: 13px;
+    color: #5c7a80;
+  }
+  .nb-cell.carry.one {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: #f59e0b;
+    color: #fbbf24;
+  }
+  .nb-cell.active-col {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3);
+    transform: translateY(-2px);
+  }
+  .nb-cell.sum-done {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: #2dd4bf;
+    color: #2dd4bf;
+  }
+  .nb-cell.cf-on {
+    background: rgba(244, 63, 94, 0.2);
+    border-color: #f43f5e;
+    color: #fb7185;
+  }
+  .nb-divider {
+    grid-column: 1 / 11;
+    height: 2px;
+    background: #27444d;
+    margin: 4px 0;
+  }
+
+  .step-narr {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 14px;
+    align-items: stretch;
+  }
+  @media (max-width: 820px) { .step-narr { grid-template-columns: 1fr; } }
+  .narr-box {
+    background: var(--surface-2);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+  .narr-box b { color: var(--gold); }
+  .summary-box {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    justify-content: center;
+  }
+  .summary-box b { color: var(--mint); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#071013" stroke="#27444d"/>
+      <rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#f59e0b"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <b>Dentro del <em>silicio</em></b>
+    <span>Cómo suma la ALU</span>
+  </a>
+  <span class="chip">Dentro de add · Compuertas → Bits</span>
+  <nav class="top-nav">
+    <a href="index.html">6 Niveles</a>
+    <a href="alu.html" class="active">Cómo suma</a>
+    <a href="emulator.html">La Máquina</a>
+    <a href="challenges.html">Retos RE</a>
+    <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
+  </nav>
+</header>
+
+<main class="alu-wrap">
+  <div class="alu-head">
+    <div class="eyebrow">El secreto detrás de la instrucción add</div>
+    <h1>¿Cómo puede un pedazo de silicio <em>sumar</em> dos números?</h1>
+    <p>
+      Dentro de la CPU no hay nadie haciendo cuentas mentales. La instrucción <code>add</code> existe porque
+      conectamos interruptores diminutos llamados <b>compuertas lógicas</b> (<code>XOR</code> y <code>AND</code>)
+      para sumar <b>un bit a la vez</b> y pasar el «llevo 1» hacia la izquierda — exactamente igual que en un cuaderno escolar.
+    </p>
+  </div>
+
+  <!-- PARTE 1: Sumador de 1 bit -->
+  <section class="panel">
+    <div class="eyebrow">Paso 1 · El ladrillo básico (Sumador de 1 bit)</div>
+    <h2 style="margin:0 0 6px;font-size:1.35rem">Toca los interruptores y mira cómo nace la suma</h2>
+    <p style="margin:0 0 16px;color:var(--muted);font-size:14.5px">
+      En binario solo existen <b>0</b> (apagado) y <b>1</b> (encendido). Si sumas <code>1 + 1</code>, obtienes <code>10</code> en binario:
+      escribes <b>0</b> en esta columna y pasas <b>llevo 1</b> a la siguiente.
+    </p>
+
+    <div class="onebit-grid">
+      <div class="switches">
+        <button class="bit-switch" id="swA" type="button">
+          <div><span class="lbl">Bit A</span><span class="sub">Primer bit de entrada (clic para cambiar)</span></div>
+          <span class="bit-lamp" id="lampA">0</span>
+        </button>
+        <button class="bit-switch" id="swB" type="button">
+          <div><span class="lbl">Bit B</span><span class="sub">Segundo bit de entrada</span></div>
+          <span class="bit-lamp" id="lampB">1</span>
+        </button>
+        <button class="bit-switch" id="swC" type="button">
+          <div><span class="lbl">Llevo (Cin)</span><span class="sub">Acarreo que llegó de la columna derecha</span></div>
+          <span class="bit-lamp" id="lampC">0</span>
+        </button>
+      </div>
+
+      <div>
+        <svg class="gate-svg" viewBox="0 0 560 220" aria-label="Circuito sumador completo de 1 bit">
+          <!-- Cables entrada -->
+          <path id="wA" class="g-wire" d="M 54 48 L 170 48"/>
+          <path id="wB" class="g-wire" d="M 54 110 L 170 110"/>
+          <path id="wC" class="g-wire" d="M 54 172 L 265 172 L 265 128 L 295 128"/>
+          <!-- Internos -->
+          <path id="wXor1" class="g-wire" d="M 250 78 L 295 78"/>
+          <path id="wSum" class="g-wire" d="M 385 102 L 460 102"/>
+          <path id="wCarry" class="g-wire" d="M 385 174 L 460 174"/>
+
+          <!-- Etiquetas entrada -->
+          <text x="16" y="53" class="g-txt">A</text>
+          <text x="16" y="115" class="g-txt">B</text>
+          <text x="10" y="177" class="g-txt">Cin</text>
+
+          <!-- Compuerta XOR 1 -->
+          <g id="gXor1" class="g-box">
+            <rect x="170" y="36" width="80" height="84" rx="10"/>
+            <text x="210" y="74" text-anchor="middle" class="g-txt">XOR</text>
+            <text x="210" y="92" text-anchor="middle" class="g-sub">¿distintos?</text>
+          </g>
+
+          <!-- Compuerta XOR 2 (Suma final) -->
+          <g id="gXor2" class="g-box">
+            <rect x="295" y="62" width="90" height="80" rx="10"/>
+            <text x="340" y="98" text-anchor="middle" class="g-txt">XOR</text>
+            <text x="340" y="116" text-anchor="middle" class="g-sub">+ Cin</text>
+          </g>
+
+          <!-- Compuerta Carry (Mayoría: al menos dos 1s) -->
+          <g id="gCarry" class="g-box">
+            <rect x="295" y="150" width="90" height="48" rx="10"/>
+            <text x="340" y="172" text-anchor="middle" class="g-txt">AND / OR</text>
+            <text x="340" y="187" text-anchor="middle" class="g-sub">¿2 o más 1s?</text>
+          </g>
+
+          <!-- Salidas -->
+          <g id="outSum" class="g-box">
+            <rect x="460" y="76" width="84" height="52" rx="10"/>
+            <text x="502" y="96" text-anchor="middle" class="g-sub">SUMA</text>
+            <text id="svgSum" x="502" y="118" text-anchor="middle" class="g-txt" style="font-size:18px">1</text>
+          </g>
+          <g id="outCout" class="g-box">
+            <rect x="460" y="148" width="84" height="52" rx="10"/>
+            <text x="502" y="168" text-anchor="middle" class="g-sub">LLEVO</text>
+            <text id="svgCout" x="502" y="190" text-anchor="middle" class="g-txt" style="font-size:18px">0</text>
+          </g>
+        </svg>
+
+        <div class="onebit-explain" id="oneBitExplain"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PARTE 2: Cadena de 8 bits paso a paso -->
+  <section class="panel">
+    <div class="eyebrow">Paso 2 · 8 sumadores en cadena (igual que un cuaderno)</div>
+    <h2 style="margin:0 0 6px;font-size:1.35rem">Mira cómo corre el acarreo de derecha a izquierda</h2>
+    <p style="margin:0 0 16px;color:var(--muted);font-size:14.5px">
+      Para sumar números grandes, la CPU conecta 8 (o 64) sumadores de 1 bit uno junto al otro.
+      Pulsa <b>Sumar columna →</b> y observa cómo el «llevo 1» salta como fichas de dominó.
+      ¡Y si activas <b>Modo Resta (sub)</b>, verás que el chip usa <em>el mismo sumador</em> invirtiendo <code>B</code> y poniendo <code>llevo = 1</code>!
+    </p>
+
+    <div class="adder-controls">
+      <div class="num-inputs">
+        <div class="mini-field">
+          <label for="a8">A (0–255) =</label>
+          <input id="a8" type="number" min="0" max="255" value="5">
+        </div>
+        <div class="mini-field">
+          <label for="b8">B (0–255) =</label>
+          <input id="b8" type="number" min="0" max="255" value="7">
+        </div>
+        <button class="pill-btn active" id="modeAdd">Modo Suma (add)</button>
+        <button class="pill-btn" id="modeSub">Modo Resta (sub = A + ~B + 1)</button>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-gold" id="btnColStep">Sumar columna →</button>
+        <button class="btn btn-primary" id="btnColAll">Sumar todo</button>
+        <button class="btn btn-ghost" id="btnColReset">Reiniciar</button>
+      </div>
+    </div>
+
+    <div class="presets">
+      <span>Ejemplos divertidos:</span>
+      <button class="preset-btn" data-a="2" data-b="3">2 + 3 (sin acarreo)</button>
+      <button class="preset-btn" data-a="5" data-b="7">5 + 7 (con acarreo)</button>
+      <button class="preset-btn" data-a="15" data-b="1">15 + 1 (¡efecto dominó!)</button>
+      <button class="preset-btn" data-a="255" data-b="1">255 + 1 (¡enciende CF y ZF!)</button>
+    </div>
+
+    <div class="notebook">
+      <div class="nb-grid" id="nbGrid"></div>
+    </div>
+
+    <div class="step-narr">
+      <div class="narr-box" id="colNarr"></div>
+      <div class="summary-box" id="colSummary"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <b>Dentro del silicio</b> · Ahora que sabes cómo suma la ALU → <a href="emulator.html?prog=add">Pruébalo en La Máquina x86_64 →</a>
+</footer>
+
+<script type="module">
+  import { initThemeToggle } from "./js/theme.js";
+  initThemeToggle("btnTheme");
+
+  // ========== PARTE 1: SUMADOR DE 1 BIT ==========
+  const bits = { a: 0, b: 1, c: 0 };
+
+  function renderOneBit() {
+    const { a, b, c } = bits;
+    const total = a + b + c;
+    const sum = total & 1;
+    const cout = total >= 2 ? 1 : 0;
+
+    for (const [k, swId, lampId] of [["a", "swA", "lampA"], ["b", "swB", "lampB"], ["c", "swC", "lampC"]]) {
+      document.getElementById(swId).classList.toggle("on", bits[k] === 1);
+      document.getElementById(lampId).textContent = bits[k];
+    }
+
+    const setC = (id, base, cls) => document.getElementById(id).setAttribute("class", cls ? `${base} ${cls}` : base);
+    setC("wA", "g-wire", a ? "on" : "");
+    setC("wB", "g-wire", b ? "on" : "");
+    setC("wC", "g-wire", c ? "carry" : "");
+    setC("wXor1", "g-wire", (a ^ b) ? "on" : "");
+    setC("gXor1", "g-box", (a ^ b) ? "on" : "");
+    setC("gXor2", "g-box", sum ? "on" : "");
+    setC("wSum", "g-wire", sum ? "on" : "");
+    setC("outSum", "g-box", sum ? "on" : "");
+    setC("gCarry", "g-box", cout ? "carry" : "");
+    setC("wCarry", "g-wire", cout ? "carry" : "");
+    setC("outCout", "g-box", cout ? "carry" : "");
+
+    document.getElementById("svgSum").textContent = sum;
+    document.getElementById("svgCout").textContent = cout;
+
+    document.getElementById("oneBitExplain").innerHTML =
+      `<b>${a} + ${b} + llevo(${c}) = ${total}</b> (en binario es <code>${cout}${sum}</code>): ` +
+      `la compuerta <code>XOR</code> escribe <b>${sum}</b> en esta columna y la compuerta de acarreo pasa <b>llevo ${cout}</b> a la columna izquierda.`;
+  }
+
+  document.getElementById("swA").addEventListener("click", () => { bits.a ^= 1; renderOneBit(); });
+  document.getElementById("swB").addEventListener("click", () => { bits.b ^= 1; renderOneBit(); });
+  document.getElementById("swC").addEventListener("click", () => { bits.c ^= 1; renderOneBit(); });
+  renderOneBit();
+
+  // ========== PARTE 2: CADENA DE 8 BITS PASO A PASO ==========
+  let isSub = false;
+  let colStep = 0; // cuántas columnas ya se calcularon (0..8)
+  const a8El = document.getElementById("a8");
+  const b8El = document.getElementById("b8");
+
+  function clamp8(v) {
+    const n = parseInt(v, 10);
+    if (Number.isNaN(n)) return 0;
+    return Math.max(0, Math.min(255, n));
+  }
+
+  function computeAll() {
+    const a = clamp8(a8El.value);
+    const bOrig = clamp8(b8El.value);
+    const bEff = isSub ? (~bOrig & 0xff) : bOrig;
+    const carries = new Array(9).fill(0);
+    const sums = new Array(8).fill(0);
+    carries[0] = isSub ? 1 : 0; // ¡el +1 del complemento a dos!
+    for (let i = 0; i < 8; i++) {
+      const ba = (a >> i) & 1;
+      const bb = (bEff >> i) & 1;
+      const s = ba + bb + carries[i];
+      sums[i] = s & 1;
+      carries[i + 1] = s >= 2 ? 1 : 0;
+    }
+    return { a, bOrig, bEff, carries, sums };
+  }
+
+  function renderChain() {
+    const { a, bOrig, bEff, carries, sums } = computeAll();
+    const grid = document.getElementById("nbGrid");
+    grid.innerHTML = "";
+
+    const addCell = (text, cls = "") => {
+      const div = document.createElement("div");
+      div.className = cls;
+      div.textContent = text;
+      grid.appendChild(div);
+    };
+
+    // Fila encabezados
+    addCell("Columna", "nb-row-lbl");
+    addCell("CF (sale)", "nb-col-head");
+    for (let bit = 7; bit >= 0; bit--) addCell(`Bit ${bit}`, "nb-col-head");
+
+    // Fila acarreos (llevo)
+    addCell("Llevo (carry)", "nb-row-lbl");
+    const cfShown = colStep >= 8;
+    addCell(cfShown ? carries[8] : "·", "nb-cell carry" + (cfShown && carries[8] ? " cf-on" : ""));
+    for (let bit = 7; bit >= 0; bit--) {
+      const shown = bit <= colStep;
+      const active = bit === colStep - 1;
+      const val = shown ? carries[bit] : "·";
+      addCell(val, "nb-cell carry" + (shown && carries[bit] ? " one" : "") + (active ? " active-col" : ""));
+    }
+
+    // Fila A
+    addCell(`A = ${a}`, "nb-row-lbl");
+    addCell("", "");
+    for (let bit = 7; bit >= 0; bit--) {
+      const active = bit === colStep - 1;
+      addCell((a >> bit) & 1, "nb-cell" + (active ? " active-col" : ""));
+    }
+
+    // Fila B (o ~B si es resta)
+    addCell(isSub ? `~B (NOT ${bOrig})` : `+ B = ${bOrig}`, "nb-row-lbl");
+    addCell(isSub ? "+1" : "+", "nb-col-head");
+    for (let bit = 7; bit >= 0; bit--) {
+      const active = bit === colStep - 1;
+      addCell((bEff >> bit) & 1, "nb-cell" + (active ? " active-col" : ""));
+    }
+
+    // Línea divisoria
+    const line = document.createElement("div");
+    line.className = "nb-divider";
+    grid.appendChild(line);
+
+    // Fila Resultado
+    addCell("Resultado", "nb-row-lbl");
+    addCell(cfShown ? `CF=${carries[8]}` : "·", "nb-cell carry" + (cfShown && carries[8] ? " cf-on" : ""));
+    for (let bit = 7; bit >= 0; bit--) {
+      const done = bit < colStep;
+      const active = bit === colStep - 1;
+      addCell(done ? sums[bit] : "?", "nb-cell" + (done ? " sum-done" : "") + (active ? " active-col" : ""));
+    }
+
+    // Narración de la columna actual
+    const narr = document.getElementById("colNarr");
+    if (colStep === 0) {
+      narr.innerHTML = isSub
+        ? `<b>Truco de la resta (sub):</b> invertimos todos los bits de <code>B</code> (<code>${bOrig}</code> → <code>~B = ${bEff}</code>) y pusimos <b>llevo = 1</b> en la columna 0. Pulsa <b>Sumar columna →</b> para ver que el mismo sumador calcula <code>${a} − ${bOrig}</code>.`
+        : `Listo para sumar <b>${a} + ${bOrig}</b> en binario. Pulsa <b>Sumar columna →</b> para encender el primer sumador de 1 bit (empezando por la derecha, <b>Bit 0</b>).`;
+    } else {
+      const bit = colStep - 1;
+      const ba = (a >> bit) & 1;
+      const bb = (bEff >> bit) & 1;
+      const cin = carries[bit];
+      const cout = carries[bit + 1];
+      const s = sums[bit];
+      const nextMsg = bit === 7
+        ? (cout ? `¡El acarreo final salió fuera de los 8 bits y encendió el foquito <b>CF = 1</b>!` : `No sobró acarreo al final (<b>CF = 0</b>).`)
+        : `y pasa <b>llevo = ${cout}</b> a la columna Bit ${bit + 1}.`;
+      narr.innerHTML =
+        `<b>Columna Bit ${bit} (valor 2<sup>${bit}</sup> = ${1 << bit}):</b> ` +
+        `el sumador calculó <code>${ba} + ${bb} + llevo(${cin}) = ${ba + bb + cin}</code> → ` +
+        `escribió <b>${s}</b> en el resultado ${nextMsg}`;
+    }
+
+    // Resumen numérico
+    const res8 = sums.reduce((acc, v, i) => acc | (v << i), 0);
+    const zf = res8 === 0 ? 1 : 0;
+    const signedRes = res8 >= 128 ? res8 - 256 : res8;
+    const sumBox = document.getElementById("colSummary");
+    sumBox.innerHTML = colStep < 8
+      ? `<div>Columnas listas: <b>${colStep} / 8</b></div><div>Operación: <b>${a} ${isSub ? "−" : "+"} ${bOrig}</b></div><div style="color:var(--dim)">Sigue pulsando «Sumar columna →»</div>`
+      : `<div>Resultado 8 bits: <b>${res8}</b> (hex <b>0x${res8.toString(16).padStart(2, "0")}</b>)</div>` +
+        (isSub ? `<div>Con signo (int8): <b>${signedRes}</b></div>` : "") +
+        `<div>Banderas: <b>ZF=${zf}</b> · <b>CF=${carries[8]}</b></div>`;
+
+    document.getElementById("btnColStep").disabled = colStep >= 8;
+    document.getElementById("btnColAll").disabled = colStep >= 8;
+  }
+
+  document.getElementById("btnColStep").addEventListener("click", () => { if (colStep < 8) { colStep++; renderChain(); } });
+  document.getElementById("btnColAll").addEventListener("click", () => { colStep = 8; renderChain(); });
+  document.getElementById("btnColReset").addEventListener("click", () => { colStep = 0; renderChain(); });
+  a8El.addEventListener("input", () => { colStep = 0; renderChain(); });
+  b8El.addEventListener("input", () => { colStep = 0; renderChain(); });
+
+  document.getElementById("modeAdd").addEventListener("click", () => {
+    isSub = false; colStep = 0;
+    document.getElementById("modeAdd").classList.add("active");
+    document.getElementById("modeSub").classList.remove("active");
+    renderChain();
+  });
+  document.getElementById("modeSub").addEventListener("click", () => {
+    isSub = true; colStep = 0;
+    document.getElementById("modeSub").classList.add("active");
+    document.getElementById("modeAdd").classList.remove("active");
+    renderChain();
+  });
+
+  document.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      a8El.value = btn.dataset.a;
+      b8El.value = btn.dataset.b;
+      colStep = 0;
+      renderChain();
+    });
+  });
+
+  renderChain();
+</script>
+</body>
+</html>
