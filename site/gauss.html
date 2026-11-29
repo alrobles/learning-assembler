@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauss-Jordan sin fracciones · Fiel a las canicas · Dentro del silicio</title>
+<meta name="description" content="Laboratorio interactivo de Gauss-Jordan fiel al Ábaco de Gravedad: Nivel 1 (Pizarrón vs. Registros en 8 bytes) y Nivel 2 (RAM de datos sobre GF(2) con XOR y pivoteo, sin fracciones).">
+<meta name="theme-color" content="#060e10">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  main.gj-wrap {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 14px 18px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .gj-hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  .gj-hero h1 { margin: 0 0 4px; font-size: clamp(1.35rem, 2.3vw, 1.8rem); }
+  .gj-hero p { margin: 0; color: var(--muted); font-size: 14px; max-width: 780px; }
+
+  .level-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px;
+  }
+  .level-tab {
+    flex: 1 1 260px;
+    text-align: left;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 14px;
+    cursor: pointer;
+    color: var(--fg);
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .level-tab .lt-k {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .level-tab .lt-t {
+    display: block;
+    font-weight: 700;
+    font-size: 14.5px;
+    margin-top: 2px;
+  }
+  .level-tab.active {
+    border-color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 12%, var(--surface-2));
+  }
+  .level-tab.active .lt-k { color: var(--mint); }
+
+  .top-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+
+  /* Nivel 1: 2 columnas + puente */
+  .dual-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 42fr) minmax(104px, 8fr) minmax(0, 50fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  @media (max-width: 1060px) { .dual-stage { grid-template-columns: 1fr; } }
+
+  .side-pane {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .pane-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--mint);
+  }
+  .pane-head .sub { color: var(--dim); text-transform: none; letter-spacing: 0; }
+
+  .bridge-pane {
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.09), var(--surface));
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 14px;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    gap: 10px;
+    font-family: var(--mono);
+  }
+  .bridge-pulse {
+    width: 100%;
+    padding: 10px 6px;
+    border-radius: 10px;
+    background: var(--code-bg);
+    border: 1px solid var(--gold);
+  }
+  .bridge-byte { font-size: 22px; font-weight: 800; color: var(--gold); }
+  .bridge-asm { font-size: 10.5px; color: #eaf4f4; font-weight: 700; margin-top: 2px; }
+  .bridge-delta { font-size: 10px; color: var(--mint); margin-top: 5px; }
+  .parity-badge {
+    width: 100%;
+    padding: 8px 6px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    border: 1px solid var(--mint);
+    background: color-mix(in srgb, var(--mint) 14%, var(--code-bg));
+    color: var(--mint);
+    line-height: 1.35;
+  }
+
+  /* Separación visual estricta: Pizarrón (humano) vs Registros reales */
+  .board-box {
+    background: color-mix(in srgb, var(--gold) 7%, var(--surface-2));
+    border: 1px dashed rgba(245, 158, 11, 0.55);
+    border-radius: 11px;
+    padding: 12px;
+  }
+  .board-badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--gold);
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 999px;
+    padding: 2px 9px;
+    margin-bottom: 8px;
+  }
+  .real-box {
+    background: var(--surface-2);
+    border: 1px solid var(--mint);
+    border-radius: 11px;
+    padding: 12px;
+  }
+  .real-badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mint) 40%, transparent);
+    border-radius: 999px;
+    padding: 2px 9px;
+    margin-bottom: 8px;
+  }
+
+  .aug-matrix {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+  .aug-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+  }
+  .aug-row.changed {
+    border-color: var(--mint);
+    box-shadow: 0 0 0 1px var(--mint);
+  }
+  .aug-row .sep { color: var(--gold); font-weight: 800; }
+  .aug-row .rhs { color: var(--mint); font-weight: 800; }
+
+  .big-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .big-box {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 7px;
+    text-align: center;
+    font-family: var(--mono);
+  }
+  .big-box.hl { border-color: var(--mint); }
+  .big-box .k { font-size: 10px; color: var(--dim); text-transform: uppercase; }
+  .big-box .v { font-size: 24px; font-weight: 800; color: var(--fg); line-height: 1.15; }
+  .big-box.hl .v { color: var(--mint); }
+
+  .mem8 {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    font-family: var(--mono);
+  }
+  .mcell {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 7px;
+    padding: 5px 3px;
+    text-align: center;
+  }
+  .mcell.pc { border-color: var(--gold); background: rgba(245, 158, 11, 0.16); box-shadow: 0 0 0 1px var(--gold); }
+  .mcell .addr { font-size: 8.5px; color: #67878d; display: block; }
+  .mcell .hex { font-size: 13px; font-weight: 800; color: #eaf4f4; }
+  .mcell.pc .hex { color: #fbbf24; }
+  .mcell .mn { font-size: 8px; color: #2dd4bf; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .predict-box {
+    background: color-mix(in srgb, var(--gold) 10%, var(--surface-2));
+    border: 1px solid rgba(245, 158, 11, 0.5);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .predict-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .verdict-box {
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    border: 1px solid var(--line2);
+    background: var(--code-bg);
+  }
+  .verdict-box.ok { border-color: var(--mint); color: var(--mint); }
+  .verdict-box.bad { border-color: #f87171; color: #fca5a5; background: rgba(248, 113, 113, 0.08); }
+
+  .trace-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+  .trace-table th, .trace-table td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  .trace-table th:nth-child(2), .trace-table td:nth-child(2) { text-align: left; }
+  .trace-table th { color: var(--dim); font-size: 10.5px; text-transform: uppercase; }
+
+  /* Nivel 2: GF(2) */
+  .gf2-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 980px) { .gf2-stage { grid-template-columns: 1fr; } }
+
+  .gf2-grid-wrap {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    padding: 14px;
+    overflow-x: auto;
+  }
+  .gf2-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 6px;
+    font-family: var(--mono);
+  }
+  .gf2-table th {
+    font-size: 11px;
+    color: var(--dim);
+    text-transform: uppercase;
+    padding-bottom: 4px;
+  }
+  .gf2-table th.rhs-col { color: var(--gold); }
+  .gf2-row-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--dim);
+    white-space: nowrap;
+    padding-right: 4px;
+  }
+  .gf2-row-active .gf2-row-label { color: var(--mint); }
+  .gf2-row-contra .gf2-row-label { color: #f87171; }
+
+  .bit-btn {
+    width: 48px;
+    height: 44px;
+    border-radius: 9px;
+    border: 1px solid var(--line2);
+    background: var(--surface-2);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.15s, background 0.15s;
+  }
+  .bit-btn:hover { transform: translateY(-1px); border-color: var(--mint); }
+  .bit-btn.one {
+    background: color-mix(in srgb, var(--mint) 18%, var(--code-bg));
+    border-color: var(--mint);
+    color: var(--mint);
+  }
+  .bit-btn.rhs.one {
+    background: color-mix(in srgb, var(--gold) 20%, var(--code-bg));
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .bit-btn.pivot {
+    box-shadow: 0 0 0 2px var(--gold);
+  }
+  .gf2-sep {
+    width: 4px;
+    background: rgba(245, 158, 11, 0.45);
+    border-radius: 3px;
+  }
+
+  .ram-cells { display: flex; flex-direction: column; gap: 8px; font-family: var(--mono); }
+  .ram-cell {
+    display: grid;
+    grid-template-columns: 64px 1fr 64px;
+    align-items: center;
+    gap: 10px;
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 9px;
+    padding: 9px 12px;
+  }
+  .ram-cell.hit { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 10%, var(--code-bg)); }
+  .ram-cell.contra { border-color: #f87171; background: rgba(248, 113, 113, 0.1); }
+  .ram-bits { display: flex; gap: 5px; align-items: center; }
+  .ram-bit {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 800;
+    background: var(--surface-2);
+    color: var(--dim);
+    border: 1px solid var(--line);
+  }
+  .ram-bit.on { background: color-mix(in srgb, var(--mint) 20%, var(--code-bg)); color: var(--mint); border-color: var(--mint); }
+  .ram-bit.rhs.on { background: color-mix(in srgb, var(--gold) 22%, var(--code-bg)); color: var(--gold); border-color: var(--gold); }
+
+  .step-card {
+    background: var(--surface-2);
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    padding: 11px 13px;
+    font-size: 13.5px;
+  }
+  .step-card b { color: var(--gold); font-family: var(--mono); }
+  .rhs-inputs {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+  .rhs-inputs input {
+    width: 56px;
+    padding: 5px 7px;
+    border-radius: 7px;
+    border: 1px solid var(--line2);
+    background: var(--code-bg);
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .saved-compare {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+  }
+  .saved-card {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 9px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#071013" stroke="#27444d"/>
+      <rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#f59e0b"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <b>Dentro del <em>silicio</em></b>
+    <span>Gauss-Jordan</span>
+  </a>
+  <span class="chip">Fiel a las canicas · Sin fracciones · Pizarrón vs. RAM · GF(2)</span>
+  <nav class="top-nav">
+    <a href="index.html">6 Niveles</a>
+    <a href="mecanica.html">Mecánica</a>
+    <a href="proto.html">Proto-CPU</a>
+    <a href="proto-pro.html">Proto Pro</a>
+    <a href="gauss.html" class="active">Gauss-Jordan</a>
+    <a href="emulator.html">La Máquina</a>
+    <a href="challenges.html">Retos RE</a>
+    <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
+  </nav>
+</header>
+
+<main class="gj-wrap">
+  <div class="gj-hero">
+    <div>
+      <h1>¿Qué necesita una máquina de canicas para hacer Gauss-Jordan?</h1>
+      <p>Dos experimentos sin fracciones: primero descubre <b>por qué los coeficientes no viven en los registros</b> de Gravedad-8 Pro (8 bytes); después da el salto a <b>RAM de datos sobre GF(2)</b>, donde cada fila cabe en 1 celda y sumar = restar = <code>XOR</code>.</p>
+    </div>
+  </div>
+
+  <!-- Selector de nivel -->
+  <div class="level-tabs" role="tablist">
+    <button class="level-tab active" id="tabL1" role="tab" aria-selected="true">
+      <span class="lt-k">Nivel 1 · Gravedad-8 Pro actual (sin ampliar la ISA)</span>
+      <span class="lt-t">Operaciones de fila: Pizarrón vs. Registros reales (8 bytes)</span>
+    </button>
+    <button class="level-tab" id="tabL2" role="tab" aria-selected="false">
+      <span class="lt-k">Nivel 2 · RAM de datos + XOR (sin fracciones, 0/1)</span>
+      <span class="lt-t">Gauss-Jordan real sobre GF(2): 1 fila = 1 celda de RAM</span>
+    </button>
+  </div>
+
+  <!-- ================= NIVEL 1 ================= -->
+  <section id="panelL1" style="display:flex;flex-direction:column;gap:12px">
+    <div class="top-strip">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <div class="pills" id="l1Pills"></div>
+        <div class="rhs-inputs" title="Cambia la columna derecha b, c (0..15)">
+          <span>b=</span><input type="number" id="inB" min="0" max="15" value="3">
+          <span>c=</span><input type="number" id="inC" min="0" max="15" value="5">
+          <button class="btn btn-ghost" style="padding:6px 10px" id="btnApplyBC">Aplicar b, c</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <span class="mono" style="font-size:12px;color:var(--dim)" id="l1StepLabel">Paso 0 · PC=0</span>
+        <button class="btn btn-gold" style="padding:8px 16px" id="l1BtnStep">Paso →</button>
+        <button class="btn btn-primary" style="padding:8px 14px" id="l1BtnPlay">▶ Ejecutar</button>
+        <button class="btn btn-ghost" style="padding:8px 12px" id="l1BtnReset">↺ Reiniciar</button>
+      </div>
+    </div>
+
+    <div class="dual-stage">
+      <!-- Izquierda: Ábaco de Gravedad 4/8/8 -->
+      <section class="side-pane">
+        <div class="pane-head">
+          <span>1 · Ábaco de Gravedad Pro (4b / 8b / 8b)</span>
+          <span class="sub" id="l1AbAction">listo</span>
+        </div>
+        <div id="l1AbacusMount"></div>
+        <div class="big-readout">
+          <div class="big-box"><div class="k">Q (4b)</div><div class="v" id="l1BigQ">0</div></div>
+          <div class="big-box"><div class="k">M (8b · y)</div><div class="v" id="l1BigM">0</div></div>
+          <div class="big-box hl"><div class="k">A (8b · x)</div><div class="v" id="l1BigA">0</div></div>
+        </div>
+      </section>
+
+      <!-- Centro: Puente -->
+      <aside class="bridge-pane">
+        <div style="font-size:10px;color:var(--gold);letter-spacing:0.1em">8 BYTES</div>
+        <div class="bridge-pulse">
+          <div class="bridge-byte" id="l1BrByte">15</div>
+          <div class="bridge-asm" id="l1BrAsm">LOAD M, 5</div>
+          <div class="bridge-delta" id="l1BrDelta">pulsa Paso →</div>
+        </div>
+        <div class="parity-badge" id="l1Parity">Q/M/A/ZF/CF<br>= ✓ OK</div>
+      </aside>
+
+      <!-- Derecha: Pizarrón vs Registros reales -->
+      <section class="side-pane">
+        <div class="pane-head">
+          <span>2 · Pizarrón (humano) vs. Registros reales (máquina)</span>
+          <span class="sub" id="l1ScenarioTag">8 bytes</span>
+        </div>
+
+        <p style="margin:0;font-size:13px;color:var(--muted)" id="l1ScenarioNote"></p>
+
+        <!-- PIZARRÓN (NO ESTÁ EN RAM) -->
+        <div class="board-box">
+          <span class="board-badge">PIZARRÓN · Solo en tu cuaderno (NO vive en la RAM)</span>
+          <div class="aug-matrix" id="l1BoardMatrix"></div>
+        </div>
+
+        <!-- REGISTROS REALES -->
+        <div class="real-box">
+          <span class="real-badge">REGISTROS REALES · Lo único que ve Gravedad-8 Pro</span>
+          <div class="mem8" id="l1Mem8"></div>
+          <div style="margin-top:8px;font-family:var(--mono);font-size:11.5px;color:var(--dim)" id="l1HexLine"></div>
+        </div>
+
+        <!-- Predicción antes de cada SUB -->
+        <div class="predict-box" id="l1PredictBox" hidden>
+          <div id="l1PredictPrompt" style="font-weight:700"></div>
+          <div class="predict-actions">
+            <button class="btn btn-gold" id="l1PredF2">Cambia F2 (F1 intacta)</button>
+            <button class="btn btn-ghost" id="l1PredF1">Cambia F1 (F2 intacta)</button>
+          </div>
+        </div>
+        <div class="verdict-box" id="l1PredFeedback" hidden></div>
+
+        <!-- Comprobación al llegar a HALT -->
+        <div class="verdict-box" id="l1VerifyBox">
+          Ejecuta los 8 bytes hasta <b>HALT</b> para sustituir <code>(x=A, y=M)</code> en ambas ecuaciones del pizarrón.
+        </div>
+
+        <!-- Sigue la pista + comparar trazas -->
+        <details open>
+          <summary style="cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--mint)">
+            Sigue la pista (traza real de ejecución)
+          </summary>
+          <table class="trace-table" style="margin-top:6px">
+            <thead>
+              <tr><th>#</th><th>PC→PC</th><th>Byte</th><th>Op</th><th>M</th><th>A</th></tr>
+            </thead>
+            <tbody id="l1TraceBody"></tbody>
+          </table>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="btn btn-ghost" style="padding:5px 10px;font-size:12px" id="l1SaveTrace">Guardar traza para comparar</button>
+            <span style="font-size:12px;color:var(--dim)" id="l1SaveHint">Guarda una traza (p. ej. Original) y compárala con Transferencia o Contraejemplo.</span>
+          </div>
+          <div class="saved-compare" id="l1SavedCompare" style="margin-top:8px"></div>
+        </details>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================= NIVEL 2: GF(2) ================= -->
+  <section id="panelL2" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div class="top-strip">
+      <div class="pills" id="gf2Pills"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <span class="mono" style="font-size:12px;color:var(--dim)" id="gf2StepLabel">Paso 0 / 0</span>
+        <button class="btn btn-ghost" style="padding:8px 12px" id="gf2BtnPrev">← Anterior</button>
+        <button class="btn btn-gold" style="padding:8px 16px" id="gf2BtnNext">Paso →</button>
+        <button class="btn btn-primary" style="padding:8px 14px" id="gf2BtnPlay">▶ Ejecutar</button>
+        <button class="btn btn-ghost" style="padding:8px 12px" id="gf2BtnReset">↺ Reiniciar</button>
+      </div>
+    </div>
+
+    <div class="gf2-stage">
+      <!-- Izquierda: Matriz aumentada clickable en GF(2) -->
+      <section class="side-pane">
+        <div class="pane-head">
+          <span>1 · Matriz aumentada sobre GF(2) (haz clic en cualquier bit 0/1)</span>
+          <span class="sub" id="gf2PresetBadge">Solución única</span>
+        </div>
+        <p style="margin:0;font-size:13.5px;color:var(--muted)" id="gf2Desc"></p>
+
+        <div class="gf2-grid-wrap">
+          <table class="gf2-table" id="gf2Table"></table>
+        </div>
+
+        <div class="step-card" id="gf2StepCard">
+          <b>INIT</b> · Pulsa <b>Paso →</b> para reducir la matriz bit a bit usando solo <code>SWAP</code> y <code>XOR</code>.
+        </div>
+
+        <div class="verdict-box" id="gf2Verdict"></div>
+      </section>
+
+      <!-- Derecha: RAM de datos (1 fila = 1 celda) + historial de pasos -->
+      <section class="side-pane">
+        <div class="pane-head">
+          <span>2 · RAM de datos real (1 fila = 1 celda de bits)</span>
+          <span class="sub">Sin fracciones · Todo pivote no nulo es 1</span>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--muted)">
+          A diferencia del Nivel 1, aquí <b>los coeficientes sí viven en la memoria</b>. En <code>GF(2)</code>, sumar y restar son idénticos (<code>⊕ XOR</code>) y nunca hace falta dividir.
+        </p>
+
+        <div class="ram-cells" id="gf2RamCells"></div>
+
+        <div style="margin-top:4px">
+          <div class="pane-head" style="margin-bottom:6px">
+            <span>Secuencia de operaciones de fila</span>
+          </div>
+          <table class="trace-table">
+            <thead>
+              <tr><th>#</th><th>Operación</th><th>RAM (hex)</th></tr>
+            </thead>
+            <tbody id="gf2HistoryBody"></tbody>
+          </table>
+        </div>
+
+        <div class="step-card" style="border-color:rgba(45,212,191,0.35)">
+          <b>¿Qué sigue para mejorar el Ábaco de Gravedad?</b><br>
+          Este Nivel 2 demuestra exactamente las <b>3 piezas mínimas</b> que necesita Gravedad-8 para ejecutar Gauss-Jordan por sí sola:
+          <b>(1) RAM de datos Harvard</b> (celdas separadas del programa),
+          <b>(2) instrucción <code>XOR</code></b> entre registros/filas, y
+          <b>(3) selección de pivote + <code>SWAP</code> de filas</b>.
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script src="js/theme.js"></script>
+<script type="module">
+  import { AbacusWidget } from "./js/abacus_widget.js";
+  import { ProtoCPU, decodeByte, fmtByte, checkParity } from "./js/proto_emu.js";
+  import {
+    buildRowOpsProgram,
+    LEVEL1_SCENARIOS,
+    verifyBoardSolution,
+    GF2_PRESETS,
+    solveGF2Trace,
+  } from "./js/gauss_engine.js";
+
+  const PRO_BITS = { qBits: 4, mBits: 8, aBits: 8 };
+  const hexPC = (n) => (n & 0xf).toString(16).toUpperCase();
+
+  // ---------------- Selector de nivel ----------------
+  const tabL1 = document.getElementById("tabL1");
+  const tabL2 = document.getElementById("tabL2");
+  const panelL1 = document.getElementById("panelL1");
+  const panelL2 = document.getElementById("panelL2");
+
+  function setLevel(lvl) {
+    const is1 = lvl === 1;
+    tabL1.classList.toggle("active", is1);
+    tabL2.classList.toggle("active", !is1);
+    tabL1.setAttribute("aria-selected", String(is1));
+    tabL2.setAttribute("aria-selected", String(!is1));
+    panelL1.hidden = !is1;
+    panelL2.hidden = is1;
+    if (!is1) l1StopPlay();
+    else gf2StopPlay();
+  }
+  tabL1.addEventListener("click", () => setLevel(1));
+  tabL2.addEventListener("click", () => setLevel(2));
+
+  // ================= NIVEL 1: PIZARRÓN VS REGISTROS =================
+  const abacus = new AbacusWidget(document.getElementById("l1AbacusMount"), PRO_BITS);
+  const cpu = new ProtoCPU(PRO_BITS);
+
+  let l1Key = "original";
+  let l1Board = LEVEL1_SCENARIOS.original.board;
+  let l1Prog = buildRowOpsProgram(3, 5);
+  let l1Busy = false;
+  let l1Playing = false;
+  let l1Timer = null;
+  let l1Trace = [];
+  let l1Saved = [];
+
+  const l1Pills = document.getElementById("l1Pills");
+  Object.values(LEVEL1_SCENARIOS).forEach((sc) => {
+    const btn = document.createElement("button");
+    btn.className = "pill";
+    btn.dataset.key = sc.id;
+    btn.textContent = sc.title;
+    btn.addEventListener("click", () => loadL1Scenario(sc.id));
+    l1Pills.appendChild(btn);
+  });
+
+  function loadL1Scenario(key, customBC = null) {
+    l1StopPlay();
+    l1Key = key;
+    const sc = LEVEL1_SCENARIOS[key];
+    const b = customBC ? customBC.b : sc.b;
+    const c = customBC ? customBC.c : sc.c;
+    document.getElementById("inB").value = b;
+    document.getElementById("inC").value = c;
+
+    l1Board = customBC
+      ? [
+          { a: 1, b: 1, rhs: b, label: `x + y = ${b}` },
+          { a: 1, b: 2, rhs: c, label: `x + 2y = ${c}` },
+        ]
+      : sc.board.map((r) => ({ ...r }));
+
+    l1Prog = buildRowOpsProgram(b, c);
+    cpu.load(l1Prog.bytes);
+    abacus.reset(0, 0, 0);
+    l1Trace = [];
+
+    document.querySelectorAll("#l1Pills .pill").forEach((p) => {
+      p.classList.toggle("active", !customBC && p.dataset.key === key);
+    });
+    document.getElementById("l1ScenarioTag").textContent = customBC ? `Personalizado (${b}, ${c})` : sc.tag;
+    document.getElementById("l1ScenarioNote").textContent = customBC
+      ? (l1Prog.inDomain
+          ? `Dominio exacto sin préstamo (${b} ≤ ${c} ≤ ${2 * b}). Observa cómo cambian los bytes 0 y 3 del programa.`
+          : `Aviso: fuera del dominio b ≤ c ≤ 2b (${b}, ${c}); un byte sin signo envuelve en módulo 256 y no representa negativos.`)
+      : sc.note;
+
+    document.getElementById("l1PredFeedback").hidden = true;
+    document.getElementById("l1AbAction").textContent = "listo";
+    l1Render();
+  }
+
+  function l1Render() {
+    abacus.render();
+    document.getElementById("l1StepLabel").textContent = `Paso ${cpu.steps} · PC=${hexPC(cpu.pc)}`;
+    document.getElementById("l1BtnStep").disabled = cpu.halted || l1Busy;
+    document.getElementById("l1BtnReset").disabled = l1Busy;
+    document.getElementById("l1BigQ").textContent = abacus.Q;
+    document.getElementById("l1BigM").textContent = abacus.M;
+    document.getElementById("l1BigA").textContent = abacus.A;
+
+    const next = cpu.peek();
+    document.getElementById("l1BrByte").textContent = fmtByte(next.byte);
+    document.getElementById("l1BrAsm").textContent = next.asm;
+
+    const parity = checkParity(abacus, cpu);
+    document.getElementById("l1Parity").innerHTML = l1Busy
+      ? "Paso en curso…"
+      : parity.ok ? "Q/M/A/ZF/CF<br>= ✓ OK" : `≠ ${parity.diff}`;
+
+    // Pizarrón: mostrar qué etapa visual corresponde (solo en cuaderno)
+    const subCount = l1Trace.filter((t) => t.ins.op === "SUB").length;
+    const bm = document.getElementById("l1BoardMatrix");
+    const r0 = l1Board[0];
+    const r1 = l1Board[1];
+    const isStd = r0.a === 1 && r0.b === 1 && r1.a === 1 && r1.b === 2;
+    const row1Txt = isStd && subCount >= 2
+      ? `[ 1  0 <span class="sep">│</span> <span class="rhs">${cpu.A}</span> ] <span style="color:var(--dim);font-size:12px">(x = ${cpu.A})</span>`
+      : `[ ${r0.a}  ${r0.b} <span class="sep">│</span> <span class="rhs">${r0.rhs}</span> ] <span style="color:var(--dim);font-size:12px">(${r0.label})</span>`;
+    const row2Txt = isStd && subCount >= 1
+      ? `[ 0  1 <span class="sep">│</span> <span class="rhs">${subCount >= 2 ? cpu.M : cpu.A}</span> ] <span style="color:var(--dim);font-size:12px">(y = ${subCount >= 2 ? cpu.M : cpu.A})</span>`
+      : `[ ${r1.a}  ${r1.b} <span class="sep">│</span> <span class="rhs">${r1.rhs}</span> ] <span style="color:var(--dim);font-size:12px">(${r1.label})</span>`;
+    bm.innerHTML =
+      `<span style="color:var(--dim)">F1</span><div class="aug-row ${isStd && subCount === 2 ? "changed" : ""}">${row1Txt}</div>` +
+      `<span style="color:var(--dim)">F2</span><div class="aug-row ${isStd && subCount === 1 ? "changed" : ""}">${row2Txt}</div>`;
+
+    // 8 bytes reales en RAM de programa
+    const m8 = document.getElementById("l1Mem8");
+    m8.innerHTML = "";
+    const hexList = [];
+    for (let i = 0; i < 8; i++) {
+      const dec = decodeByte(cpu.mem[i], PRO_BITS);
+      hexList.push(fmtByte(dec.byte));
+      const cell = document.createElement("div");
+      cell.className = "mcell" + (i === cpu.pc ? " pc" : "");
+      cell.innerHTML = `<span class="addr">${i}</span><span class="hex">${fmtByte(dec.byte)}</span><span class="mn">${dec.asm}</span>`;
+      m8.appendChild(cell);
+    }
+    document.getElementById("l1HexLine").textContent = `Hex (8 bytes): ${hexList.join(" ")}`;
+
+    // Predicción antes de cada SUB (PC=4 es F2←F2-F1; PC=6 es F1←F1-F2)
+    const predBox = document.getElementById("l1PredictBox");
+    const canPredict = !l1Busy && !l1Playing && !cpu.halted && next.op === "SUB";
+    predBox.hidden = !canPredict;
+    if (canPredict) {
+      document.getElementById("l1PredictPrompt").textContent =
+        `PC=${hexPC(cpu.pc)} · Próxima instrucción: SUB (A=${cpu.A} − M=${cpu.M}). ¿Qué fila del sistema cambia y cuál queda intacta?`;
+    }
+
+    // Verificación al terminar
+    const vbox = document.getElementById("l1VerifyBox");
+    if (cpu.halted) {
+      const res = verifyBoardSolution(l1Board, cpu.A, cpu.M);
+      vbox.className = "verdict-box " + (res.allOk ? "ok" : "bad");
+      const lines = res.checks.map((ck) =>
+        `F${ck.row}: ${ck.expr} ${ck.ok ? "=" : "≠"} ${ck.rhs} ${ck.ok ? "✓" : "✗"}`
+      ).join(" · ");
+      vbox.innerHTML = res.allOk
+        ? `<b>HALT · A=${cpu.A} (x), M=${cpu.M} (y)</b> → ${lines}. Ambas ecuaciones se cumplen.`
+        : `<b>REFUTADO · A=${cpu.A}, M=${cpu.M}</b> → ${lines}. La paridad CPU=Ábaco es ✓ OK, pero el programa NO leyó los coeficientes del pizarrón.`;
+    } else {
+      vbox.className = "verdict-box";
+      vbox.innerHTML = `Ejecuta hasta <b>HALT</b> para comprobar <code>(x=A, y=M)</code> en las dos ecuaciones del pizarrón.`;
+    }
+
+    // Traza
+    document.getElementById("l1TraceBody").innerHTML = l1Trace.map((t, idx) =>
+      `<tr><td>${idx + 1}</td><td>${hexPC(t.pc)}→${hexPC(t.after.pc)}</td><td>${fmtByte(t.ins.byte)}</td><td>${t.ins.asm}</td><td>${t.after.M}</td><td>${t.after.A}</td></tr>`
+    ).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--dim)">Pulsa Paso → para iniciar.</td></tr>`;
+  }
+
+  async function l1DoStep(rowPrediction = null) {
+    if (l1Busy || cpu.halted) return false;
+    l1Busy = true;
+    l1Render();
+    try {
+      const ev = cpu.step();
+      document.getElementById("l1BrByte").textContent = fmtByte(ev.ins.byte);
+      document.getElementById("l1BrAsm").textContent = ev.ins.asm;
+      document.getElementById("l1BrDelta").textContent = `A:${ev.before.A}→${ev.after.A} · M:${ev.before.M}→${ev.after.M}`;
+      document.getElementById("l1AbAction").textContent = ev.ins.action;
+
+      await abacus.executeInstruction(ev.ins);
+      l1Trace.push(ev);
+
+      if (rowPrediction) {
+        const expectedRow = ev.pc === 4 ? "F2" : "F1";
+        const intactRow = expectedRow === "F2" ? "F1" : "F2";
+        const ok = rowPrediction === expectedRow;
+        const fb = document.getElementById("l1PredFeedback");
+        fb.hidden = false;
+        fb.className = "verdict-box " + (ok ? "ok" : "bad");
+        fb.textContent = `${ok ? "Acertaste" : "Contrasta tu predicción"}: en PC=${hexPC(ev.pc)}, ${expectedRow} cambió (resultado en A=${ev.after.A}) y ${intactRow} permaneció intacta (en M=${ev.after.M}).`;
+      }
+      return !cpu.halted;
+    } finally {
+      l1Busy = false;
+      l1Render();
+    }
+  }
+
+  function l1StopPlay() {
+    l1Playing = false;
+    if (l1Timer) clearTimeout(l1Timer);
+    l1Timer = null;
+    document.getElementById("l1BtnPlay").textContent = "▶ Ejecutar";
+  }
+
+  async function l1PlayLoop() {
+    if (!l1Playing) return;
+    const more = await l1DoStep();
+    if (!more || !l1Playing) { l1StopPlay(); return; }
+    l1Timer = setTimeout(l1PlayLoop, 280);
+  }
+
+  document.getElementById("l1BtnStep").addEventListener("click", () => { l1StopPlay(); l1DoStep(); });
+  document.getElementById("l1PredF2").addEventListener("click", () => l1DoStep("F2"));
+  document.getElementById("l1PredF1").addEventListener("click", () => l1DoStep("F1"));
+  document.getElementById("l1BtnPlay").addEventListener("click", () => {
+    if (l1Playing) { l1StopPlay(); return; }
+    if (cpu.halted) loadL1Scenario(l1Key, { b: l1Prog.b, c: l1Prog.c });
+    l1Playing = true;
+    document.getElementById("l1BtnPlay").textContent = "⏸ Pausar";
+    l1PlayLoop();
+  });
+  document.getElementById("l1BtnReset").addEventListener("click", () => loadL1Scenario(l1Key));
+  document.getElementById("btnApplyBC").addEventListener("click", () => {
+    const b = Number(document.getElementById("inB").value);
+    const c = Number(document.getElementById("inC").value);
+    loadL1Scenario("transfer", { b, c });
+  });
+  document.getElementById("l1SaveTrace").addEventListener("click", () => {
+    const hex = l1Prog.bytes.slice(0, 8).map(fmtByte).join(" ");
+    const eqs = l1Board.map((r) => r.label).join(" ; ");
+    l1Saved = [{
+      title: document.getElementById("l1ScenarioTag").textContent,
+      eqs,
+      hex,
+      result: cpu.halted ? `A=${cpu.A}, M=${cpu.M}` : `en paso ${cpu.steps} (A=${cpu.A}, M=${cpu.M})`,
+    }, ...l1Saved].slice(0, 2);
+    document.getElementById("l1SavedCompare").innerHTML = l1Saved.map((s) =>
+      `<div class="saved-card"><b style="color:var(--mint)">${s.title}</b><br>` +
+      `<span style="color:var(--gold)">Pizarrón:</span> ${s.eqs}<br>` +
+      `<span style="color:var(--dim)">Bytes:</span> ${s.hex}<br>` +
+      `<span style="color:var(--fg)">Salida:</span> ${s.result}</div>`
+    ).join("");
+  });
+
+  // ================= NIVEL 2: GF(2) EN RAM =================
+  let gf2Key = "switches";
+  let gf2Init = GF2_PRESETS.switches.matrix.map((r) => [...r]);
+  let gf2Vars = [...GF2_PRESETS.switches.vars];
+  let gf2Trace = solveGF2Trace(gf2Init, gf2Vars);
+  let gf2StepIdx = 0;
+  let gf2Playing = false;
+  let gf2Timer = null;
+
+  const gf2Pills = document.getElementById("gf2Pills");
+  Object.values(GF2_PRESETS).forEach((p) => {
+    const btn = document.createElement("button");
+    btn.className = "pill";
+    btn.dataset.key = p.id;
+    btn.textContent = p.title;
+    btn.addEventListener("click", () => loadGF2Preset(p.id));
+    gf2Pills.appendChild(btn);
+  });
+
+  function loadGF2Preset(key) {
+    gf2StopPlay();
+    gf2Key = key;
+    const p = GF2_PRESETS[key];
+    gf2Init = p.matrix.map((r) => [...r]);
+    gf2Vars = [...p.vars];
+    gf2Trace = solveGF2Trace(gf2Init, gf2Vars);
+    gf2StepIdx = 0;
+
+    document.querySelectorAll("#gf2Pills .pill").forEach((el) => {
+      el.classList.toggle("active", el.dataset.key === key);
+    });
+    document.getElementById("gf2PresetBadge").textContent = p.badge;
+    document.getElementById("gf2Desc").textContent = p.desc;
+    gf2Render();
+  }
+
+  function toggleGF2Bit(r, c) {
+    gf2StopPlay();
+    gf2Init[r][c] ^= 1;
+    gf2Trace = solveGF2Trace(gf2Init, gf2Vars);
+    gf2StepIdx = 0;
+    document.getElementById("gf2PresetBadge").textContent = "Editado por ti";
+    gf2Render();
+  }
+
+  function gf2Render() {
+    const step = gf2Trace.steps[gf2StepIdx];
+    const total = gf2Trace.steps.length - 1;
+    const isFinal = gf2StepIdx === total;
+
+    document.getElementById("gf2StepLabel").textContent = `Paso ${gf2StepIdx} / ${total}`;
+    document.getElementById("gf2BtnPrev").disabled = gf2StepIdx === 0;
+    document.getElementById("gf2BtnNext").disabled = isFinal;
+
+    // Tabla de matriz aumentada
+    const tbl = document.getElementById("gf2Table");
+    const nVars = gf2Trace.nVars;
+    let html = `<thead><tr><th></th>${gf2Vars.map((v) => `<th>${v}</th>`).join("")}<th style="width:6px"></th><th class="rhs-col">r</th></tr></thead><tbody>`;
+    step.matrix.forEach((row, rIdx) => {
+      const isActive = step.activeRows.includes(rIdx);
+      const isContra = isFinal && gf2Trace.contradictionRow === rIdx;
+      const cls = isContra ? "gf2-row-contra" : isActive ? "gf2-row-active" : "";
+      html += `<tr class="${cls}"><td class="gf2-row-label">F${rIdx + 1}</td>`;
+      for (let c = 0; c < nVars; c++) {
+        const isPivot = step.pivotCol === c && isActive && row[c] === 1;
+        html += `<td style="text-align:center"><button class="bit-btn ${row[c] ? "one" : ""} ${isPivot ? "pivot" : ""}" data-r="${rIdx}" data-c="${c}" title="Clic para alternar 0/1 en estado inicial">${row[c]}</button></td>`;
+      }
+      html += `<td class="gf2-sep"></td>`;
+      const rhs = row[nVars];
+      html += `<td style="text-align:center"><button class="bit-btn rhs ${rhs ? "one" : ""}" data-r="${rIdx}" data-c="${nVars}" title="Clic para alternar 0/1 en estado inicial">${rhs}</button></td></tr>`;
+    });
+    html += `</tbody>`;
+    tbl.innerHTML = html;
+    tbl.querySelectorAll(".bit-btn").forEach((b) => {
+      b.addEventListener("click", () => toggleGF2Bit(Number(b.dataset.r), Number(b.dataset.c)));
+    });
+
+    // Tarjeta del paso actual
+    document.getElementById("gf2StepCard").innerHTML = `<b>${step.title}</b><br>${step.detail}`;
+
+    // Veredicto
+    const vEl = document.getElementById("gf2Verdict");
+    if (!isFinal) {
+      vEl.className = "verdict-box";
+      vEl.textContent = `Faltan ${total - gf2StepIdx} operación(es) para llegar a la forma reducida (RREF).`;
+    } else if (gf2Trace.status === "unique") {
+      vEl.className = "verdict-box ok";
+      const solStr = gf2Trace.vars.map((v, i) => `${v} = ${gf2Trace.solution[i]}`).join(", ");
+      vEl.innerHTML = `<b>SOLUCIÓN ÚNICA en GF(2):</b> ${solStr} · Sin fracciones ni redondeo.`;
+    } else if (gf2Trace.status === "inconsistent") {
+      vEl.className = "verdict-box bad";
+      vEl.innerHTML = `<b>SIN SOLUCIÓN (CONTRADICCIÓN):</b> la fila F${gf2Trace.contradictionRow + 1} quedó en <code>[0…0 │ 1]</code>, que afirma <code>0 = 1</code>.`;
+    } else {
+      vEl.className = "verdict-box";
+      vEl.style.borderColor = "var(--gold)";
+      vEl.style.color = "var(--gold)";
+      const frees = gf2Trace.freeVars.map((i) => gf2Trace.vars[i]).join(", ");
+      const sols = gf2Trace.allSolutions.map((vec) => `(${vec.join(",")})`).join(" , ");
+      vEl.innerHTML = `<b>VARIABLE LIBRE (${frees}):</b> fila <code>[0…0 │ 0]</code> no añade restricción. Soluciones en GF(2): ${sols}.`;
+    }
+
+    // RAM de datos (1 fila = 1 celda)
+    const ramEl = document.getElementById("gf2RamCells");
+    ramEl.innerHTML = step.matrix.map((row, rIdx) => {
+      const byte = step.ramBytes[rIdx];
+      const isHit = step.activeRows.includes(rIdx);
+      const isContra = isFinal && gf2Trace.contradictionRow === rIdx;
+      const bitsHtml = row.map((bit, cIdx) => {
+        const isRhs = cIdx === nVars;
+        return (isRhs ? `<span style="color:var(--gold);font-weight:800">│</span>` : "") +
+          `<span class="ram-bit ${bit ? "on" : ""} ${isRhs ? "rhs" : ""}">${bit}</span>`;
+      }).join("");
+      return `<div class="ram-cell ${isContra ? "contra" : isHit ? "hit" : ""}">` +
+        `<span style="color:var(--dim)">RAM[${rIdx}]</span>` +
+        `<div class="ram-bits">${bitsHtml}</div>` +
+        `<span style="text-align:right;color:var(--gold);font-weight:800">0x${fmtByte(byte)}</span>` +
+        `</div>`;
+    }).join("");
+
+    // Historial
+    document.getElementById("gf2HistoryBody").innerHTML = gf2Trace.steps.map((st, idx) => {
+      const cur = idx === gf2StepIdx ? 'style="background:rgba(45,212,191,0.12);color:var(--mint)"' : "";
+      const hex = st.ramBytes.map(fmtByte).join(" ");
+      return `<tr ${cur}><td>${idx}</td><td>${st.title}</td><td>${hex}</td></tr>`;
+    }).join("");
+  }
+
+  function gf2StopPlay() {
+    gf2Playing = false;
+    if (gf2Timer) clearTimeout(gf2Timer);
+    gf2Timer = null;
+    document.getElementById("gf2BtnPlay").textContent = "▶ Ejecutar";
+  }
+
+  function gf2PlayLoop() {
+    if (!gf2Playing) return;
+    if (gf2StepIdx >= gf2Trace.steps.length - 1) { gf2StopPlay(); return; }
+    gf2StepIdx++;
+    gf2Render();
+    gf2Timer = setTimeout(gf2PlayLoop, 650);
+  }
+
+  document.getElementById("gf2BtnNext").addEventListener("click", () => {
+    gf2StopPlay();
+    if (gf2StepIdx < gf2Trace.steps.length - 1) { gf2StepIdx++; gf2Render(); }
+  });
+  document.getElementById("gf2BtnPrev").addEventListener("click", () => {
+    gf2StopPlay();
+    if (gf2StepIdx > 0) { gf2StepIdx--; gf2Render(); }
+  });
+  document.getElementById("gf2BtnReset").addEventListener("click", () => {
+    gf2StopPlay();
+    gf2StepIdx = 0;
+    gf2Render();
+  });
+  document.getElementById("gf2BtnPlay").addEventListener("click", () => {
+    if (gf2Playing) { gf2StopPlay(); return; }
+    if (gf2StepIdx >= gf2Trace.steps.length - 1) gf2StepIdx = 0;
+    gf2Playing = true;
+    document.getElementById("gf2BtnPlay").textContent = "⏸ Pausar";
+    gf2Render();
+    gf2Timer = setTimeout(gf2PlayLoop, 550);
+  });
+
+  // Inicializar ambos niveles
+  loadL1Scenario("original");
+  loadGF2Preset("switches");
+</script>
+</body>
+</html>
