@@ -25,6 +25,10 @@ Práctica guiada para aprender **ensamblador (x86_64)** e **ingeniería inversa*
 
 > Ver el mapa completo de cada capa en [ABSTRACTION_LADDER.md](ABSTRACTION_LADDER.md).
 
+Para una primera clase con canicas, abre **Proto Pro → ¿Qué cero ve JZ?**.
+La [guía del Laboratorio Dual](LABORATORIO_DUAL.md) incluye el experimento,
+sus controles y la ruta desde el sensor mecánico hasta las banderas de x86.
+
 ## Metodología: descenso e ingeniería inversa
 
 Cada práctica sigue el mismo algoritmo pequeño (por ejemplo: suma de arreglo, búsqueda, conteo de bits, producto punto) bajando por todas las capas:

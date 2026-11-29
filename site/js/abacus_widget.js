@@ -127,7 +127,7 @@ export class AbacusWidget {
         <!-- Sensor CF(A7) -->
         <g data-id="cf" transform="translate(515, 785)">
           <rect x="-76" y="-19" width="152" height="38" rx="8" fill="#0d1e24" stroke="#25444e" stroke-width="1.6"/>
-          <text x="0" y="-2" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#8fb0b6;font-weight:800">SENSOR CF (A7)</text>
+          <text x="0" y="-2" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#8fb0b6;font-weight:800">SENSOR CF (A${this.aBits})</text>
           <text data-id="cfTxt" x="0" y="12" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#6e8d94">CF = 0</text>
         </g>
 

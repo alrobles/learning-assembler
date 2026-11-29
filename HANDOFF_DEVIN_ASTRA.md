@@ -34,6 +34,15 @@ make -C 04-assembler/02-calculator test && make -C 04-assembler/02-calculator cl
 
 ## 2. Siguiente paso a diseñar con Devin (GPT-6.2 Astra)
 
+**Avance del laboratorio:** la Pro incorpora las pestañas *Empieza aquí*, *Programa*
+y *Sigue la pista*, con la memoria de programa siempre visible. Arranca con
+«¿Qué cero ve JZ?». La [guía de aula y decisiones](LABORATORIO_DUAL.md)
+separa lo que ya se puede probar de las propuestas de RAM de datos y audio.
+
+**Para Antigravity:** [experimento de Gauss-Jordan y siguiente entrega](GAUSS_JORDAN_GRAVEDAD8.md).
+Reproducir primero el programa de ocho bytes y su contraejemplo; la pestaña
+«Operaciones de fila» y la eliminación sobre GF(2) son propuestas, no funciones existentes.
+
 Ahora que **Gravedad-8 Pro** ya tiene **4b `Q` (0–15), 8b `M` (0–255), 8b `A` (0–255)** y un ensamblador real de 2 pasadas, el objetivo de la siguiente sesión es diseñar el **salto evolutivo** sin perder el valor didáctico para niños y adultos:
 
 1. **¿Memoria direccionable (RAM de datos) o arquitectura Harvard?**

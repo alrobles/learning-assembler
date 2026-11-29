@@ -181,6 +181,26 @@
     line-height: 1.55;
   }
   .isa-ref b { color: var(--gold); }
+  .workbench > :not(:first-child) { margin-top: 10px; }
+  .workbench h2 { font-size: 1.1rem; color: var(--fg); }
+  .workbench p { color: var(--muted); }
+  .workbench [role="tab"]:focus-visible, .pro-wrap button:focus-visible {
+    outline: 3px solid var(--gold); outline-offset: 2px;
+  }
+  .step-log { width: 100%; font: 12px var(--mono); border-collapse: collapse; }
+  .step-log th, .step-log td { text-align: left; padding: 5px 3px; border-bottom: 1px solid var(--line); }
+  .jump-lab { color: var(--mint); }
+  header.top { flex-wrap: wrap; }
+  @media (max-width: 1100px) {
+    header.top { position: static; }
+    nav.top-nav { flex-wrap: wrap; margin-left: 0; }
+  }
+  @media (max-width: 540px) {
+    .mem16 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .side-pane { min-width: 0; }
+    .bridge-pane { flex-direction: row; }
+    .bridge-pulse, .parity-badge { width: auto; flex: 1; }
+  }
 </style>
 </head>
 <body>
@@ -209,7 +229,12 @@
 </header>
 
 <main class="pro-wrap">
-  <div class="top-strip">
+  <div>
+    <h1>Un paso, dos máquinas</h1>
+    <p>Elige un experimento. Pulsa <b>Paso →</b> para mover el ábaco una instrucción.
+      <a class="jump-lab" href="#mesa">Ir a la mesa de trabajo ↓</a></p>
+  </div>
+  <div class="top-strip" id="mandos">
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
       <div class="pills" id="proPills"></div>
     </div>
@@ -225,7 +250,7 @@
     <!-- IZQUIERDA: Ábaco de Gravedad completo -->
     <section class="side-pane">
       <div class="pane-head">
-        <span>1 · Ábaco de Gravedad (Física real)</span>
+        <span>1 · Ábaco de Gravedad (modelo mecánico)</span>
         <span class="sub" id="abAction">listo</span>
       </div>
       <div id="abacusMount"></div>
@@ -248,20 +273,54 @@
     </aside>
 
     <!-- DERECHA: RAM 16B + Secuencia generada + Editor Ensamblador en vivo -->
-    <section class="side-pane">
+    <section class="side-pane" id="mesa" tabindex="-1" aria-label="Mesa de trabajo de Gravedad-8">
       <div class="pane-head">
-        <span>2 · RAM (16 bytes) y Ensamblador en vivo</span>
+        <span>2 · Memoria de programa · 16 bytes</span>
         <span class="sub" id="proTitle"></span>
       </div>
 
       <div class="mem16" id="mem16"></div>
 
+      <div class="isa-ref" id="branchLab" hidden>
+        <b id="branchPrompt"></b>
+        <button class="btn btn-ghost" id="predictTaken">Saltará</button>
+        <button class="btn btn-ghost" id="predictNext">Seguirá en orden</button>
+      </div>
+      <output id="branchResult" class="isa-ref" tabindex="-1" aria-live="polite" hidden></output>
+
+      <div class="pills" role="tablist" aria-label="Vistas del laboratorio">
+        <button class="pill-btn active" role="tab" id="tabGuide" aria-controls="guide" aria-selected="true">Empieza aquí</button>
+        <button class="pill-btn" role="tab" id="tabCode" aria-controls="code" aria-selected="false" tabindex="-1">Programa</button>
+        <button class="pill-btn" role="tab" id="tabLog" aria-controls="log" aria-selected="false" tabindex="-1">Sigue la pista</button>
+      </div>
+      <section class="workbench" role="tabpanel" id="guide" aria-labelledby="tabGuide" tabindex="0">
+        <h2>Encuentra la próxima instrucción</h2>
+        <p>El <b>PC</b> es la dirección que leerá la máquina. Búscala en la memoria.
+          Al dar un paso, el puente muestra el byte ejecutado y qué cambió. La marca ✓ indica
+          que los registros y sensores de ambos modelos coinciden al terminar ese paso.</p>
+        <p id="sensorGuide"><b>¿Qué cero ve JZ?</b> Desde el inicio, da dos pasos. Localiza Q1 y el sensor NOR
+          en el ábaco. En la RAM busca <code>94</code>. ¿La máquina irá a 3 o a 4?
+          Elige una predicción. En <b>Programa</b>, cambia solo <code>LOAD Q, 1</code> por
+          <code>LOAD Q, 0</code>, ensambla y repite. ¿Por qué cambia el camino si A sigue en cero?</p>
+        <p><a class="jump-lab" href="#mandos">Volver a los mandos ↑</a></p>
+        <p id="presetHint"></p>
+      </section>
+
+      <section class="workbench" role="tabpanel" id="log" aria-labelledby="tabLog" tabindex="0" hidden>
+      <h2>Las últimas seis instrucciones</h2>
+      <p>Compara dos filas: ¿cambió un registro o solo la dirección? Los registros muestran el valor después de ejecutar cada byte.</p>
+      <table class="step-log">
+        <thead><tr><th>Paso</th><th>PC → PC</th><th>Byte</th><th>Q</th><th>M</th><th>A</th><th>ZF</th><th>CF</th></tr></thead>
+        <tbody id="stepRows"></tbody>
+      </table>
       <div class="trace-strip" id="traceStrip">
         <span style="color:var(--dim)">Secuencia de A:</span>
       </div>
+      </section>
 
+      <section class="workbench" role="tabpanel" id="code" aria-labelledby="tabCode" tabindex="0" hidden>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="mono" style="font-size:11px;color:var(--mint);text-transform:uppercase;font-weight:700">Editor Ensamblador (soporta etiquetas LOOP:)</span>
+        <label for="asmEditor" class="mono" style="font-size:11px;color:var(--mint);text-transform:uppercase;font-weight:700">Editor ensamblador</label>
         <button class="btn btn-primary" id="btnAssemble" style="padding:6px 14px;font-size:12.5px">Ensamblar y cargar →</button>
       </div>
       <textarea class="asm-editor" id="asmEditor" spellcheck="false"></textarea>
@@ -269,10 +328,11 @@
 
       <div class="isa-ref">
         <b>ISA Pro (16 bytes):</b>
-        <code>LOAD Q,n</code> (0..7) · <code>LOAD M,n</code> (0..15) · <code>CLR A</code> · <code>ADD</code> · <code>SUB</code> ·
-        <code>DEC Q</code> · <code>INC Q</code> · <code>INC A</code> · <code>MOV M,A</code> · <code>MOV M,Q</code> ·
+        <code>LOAD Q,n</code> (0..15) · <code>LOAD M,n</code> (inmediato 0..15; M guarda 0..255) · <code>CLR A</code> · <code>ADD</code> · <code>SUB</code> ·
+        <code>DEC Q</code> · <code>INC Q</code> · <code>INC M</code> · <code>INC A</code> · <code>MOV M,A</code> · <code>MOV M,Q</code> ·
         <code>SWAP A,M</code> · <code>SHL A</code> (×2) · <code>JNZ/JZ/JC etiq</code> · <code>HALT</code>
       </div>
+      </section>
     </section>
   </div>
 </main>
@@ -284,19 +344,43 @@
 
   initThemeToggle("btnTheme");
 
-  let currentKey = "fibonacci";
+  let currentKey = "sensor";
   let currentBytes = [];
   let currentInitA = 0;
   let playing = false;
   let busy = false;
   let timer = null;
   let aTrace = [];
+  let stepLog = [];
 
   const PRO_BITS = { qBits: 4, mBits: 8, aBits: 8 };
   const cpu = new ProtoCPU([], PRO_BITS);
   const abacus = new AbacusWidget(document.getElementById("abacusMount"), { ...PRO_BITS, msPerSeg: 55 });
   const asmEditor = document.getElementById("asmEditor");
   const asmErr = document.getElementById("asmErr");
+  const branchResult = document.getElementById("branchResult");
+  const hexPC = n => n.toString(16).toUpperCase();
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function selectTab(active) {
+    for (const tab of tabs) {
+      const selected = tab === active;
+      tab.tabIndex = selected ? 0 : -1;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.classList.toggle("active", selected);
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+    }
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => selectTab(tab));
+    tab.addEventListener("keydown", e => {
+      const index = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (index === undefined) return;
+      e.preventDefault();
+      const target = tabs[(index + tabs.length) % tabs.length];
+      selectTab(target);
+      target.focus();
+    });
+  });
 
   function loadBytes(bytes, title, initA = 0) {
     stopPlay();
@@ -305,9 +389,11 @@
     cpu.load(bytes, { ...PRO_BITS, A: initA });
     abacus.setState({ Q: cpu.Q, M: cpu.M, A: cpu.A, CF: cpu.CF });
     aTrace = [];
+    stepLog = [];
     if (title) document.getElementById("proTitle").textContent = title;
     document.getElementById("abAction").textContent = "listo · pulsa «Paso →» o «▶ Ejecutar»";
     asmErr.hidden = true;
+    branchResult.hidden = true;
     render();
   }
 
@@ -320,13 +406,18 @@
 
   function renderPills() {
     const wrap = document.getElementById("proPills");
-    wrap.innerHTML = "";
     for (const [k, p] of Object.entries(PRO_PRESETS)) {
-      const btn = document.createElement("button");
+      let btn = document.getElementById(`preset-${k}`);
+      if (!btn) {
+        btn = document.createElement("button");
+        btn.id = `preset-${k}`;
+        btn.textContent = p.label;
+        btn.addEventListener("click", () => loadProPreset(k));
+        wrap.appendChild(btn);
+      }
       btn.className = "pill-btn" + (k === currentKey ? " active" : "");
-      btn.textContent = p.label;
-      btn.addEventListener("click", () => loadProPreset(k));
-      wrap.appendChild(btn);
+      btn.setAttribute("aria-pressed", String(k === currentKey));
+      btn.disabled = busy;
     }
   }
 
@@ -335,6 +426,16 @@
     abacus.render();
     document.getElementById("stepLabel").textContent = `Paso ${cpu.steps} · PC=${cpu.pc.toString(16).toUpperCase()}`;
     document.getElementById("btnStep").disabled = cpu.halted || busy;
+    document.getElementById("btnReset").disabled = busy;
+    document.getElementById("btnAssemble").disabled = busy;
+    document.getElementById("btnPlay").disabled = busy && !playing;
+    document.getElementById("sensorGuide").hidden = currentKey !== "sensor";
+    document.getElementById("presetHint").textContent = PRO_PRESETS[currentKey]?.desc ?? "";
+    const next = cpu.peek();
+    const canPredict = !busy && !playing && ["JZ", "JNZ", "JC"].includes(next?.op);
+    document.getElementById("branchLab").hidden = !canPredict;
+    if (canPredict) document.getElementById("branchPrompt").textContent =
+      `PC=${hexPC(cpu.pc)} · ${next.asm}: predice y ejecuta un paso.`;
 
     document.getElementById("bigQ").textContent = abacus.Q;
     document.getElementById("bigM").textContent = abacus.M;
@@ -347,17 +448,22 @@
 
     const parity = checkParity(abacus, cpu);
     const pb = document.getElementById("parityBadge");
-    pb.innerHTML = parity.ok ? "Q/M/A/ZF/CF<br>= ✓ OK" : `≠ ${parity.diff}`;
+    pb.innerHTML = busy ? "Paso en curso…" : parity.ok ? "Q/M/A/ZF/CF<br>= ✓ OK" : `≠ ${parity.diff}`;
 
     const m16 = document.getElementById("mem16");
     m16.innerHTML = "";
     for (let i = 0; i < 16; i++) {
-      const dec = decodeByte(cpu.mem[i]);
+      const dec = decodeByte(cpu.mem[i], PRO_BITS);
       const cell = document.createElement("div");
       cell.className = "mcell" + (i === cpu.pc ? " pc" : "");
+      if (i === cpu.pc) cell.setAttribute("aria-current", "step");
       cell.innerHTML = `<span class="addr">${i.toString(16).toUpperCase()}</span><span class="hex">${fmtByte(dec.byte)}</span><span class="mn">${dec.asm}</span>`;
       m16.appendChild(cell);
     }
+    document.getElementById("stepRows").innerHTML = stepLog.map(({ number, event: e }) =>
+      `<tr><td>${number}</td><td>${hexPC(e.pc)} → ${hexPC(e.after.pc)}</td><td>${fmtByte(e.ins.byte)}</td>` +
+      ["Q", "M", "A", "ZF", "CF"].map(k => `<td>${e.after[k]}</td>`).join("") + "</tr>"
+    ).join("") || '<tr><td colspan="8">Aún no hay pasos. Pulsa Paso →.</td></tr>';
 
     const tr = document.getElementById("traceStrip");
     tr.innerHTML = `<span style="color:var(--dim)">Secuencia de A:</span>`;
@@ -369,10 +475,11 @@
     }
   }
 
-  async function doStep() {
+  async function doStep(prediction) {
     if (busy || cpu.halted) return false;
     busy = true;
-    document.getElementById("btnStep").disabled = true;
+    render();
+    branchResult.hidden = true;
     try {
       const prevA = cpu.A;
       const ev = cpu.step();
@@ -384,7 +491,19 @@
       document.getElementById("abAction").textContent = ev.ins.action;
 
       await abacus.executeInstruction(ev.ins);
-      if (cpu.A !== prevA && cpu.A > 0) aTrace.push(cpu.A);
+      stepLog.push({ number: cpu.steps, event: ev });
+      if (stepLog.length > 6) stepLog.shift();
+      if (cpu.A !== prevA) aTrace = [...aTrace.slice(-11), cpu.A];
+      if (prediction !== undefined) {
+        const flag = ev.ins.op === "JC" ? "CF" : "ZF";
+        const taken = ev.before[flag] === (ev.ins.op === "JNZ" ? 0 : 1);
+        branchResult.textContent = `${prediction === taken ? "Acertaste" : "Contrasta tu hipótesis"}: ` +
+          `${ev.ins.asm} ${taken ? "saltó" : "no saltó"}. ` +
+          `A=${ev.before.A}, Q=${ev.before.Q}, ${flag}=${ev.before[flag]}. ` +
+          `PC: ${hexPC(ev.pc)} → ${hexPC(ev.after.pc)}.`;
+        branchResult.hidden = false;
+        branchResult.focus();
+      }
       return !cpu.halted;
     } finally {
       busy = false;
@@ -397,6 +516,7 @@
     if (timer) clearTimeout(timer);
     timer = null;
     document.getElementById("btnPlay").textContent = "▶ Ejecutar";
+    render();
   }
 
   async function playLoop() {
@@ -407,6 +527,8 @@
   }
 
   document.getElementById("btnStep").addEventListener("click", () => { stopPlay(); doStep(); });
+  document.getElementById("predictTaken").addEventListener("click", () => doStep(true));
+  document.getElementById("predictNext").addEventListener("click", () => doStep(false));
   document.getElementById("btnPlay").addEventListener("click", () => {
     if (playing) { stopPlay(); return; }
     if (cpu.halted) loadBytes(currentBytes, null, currentInitA);
@@ -426,7 +548,7 @@
     }
   });
 
-  loadProPreset("fibonacci");
+  loadProPreset("sensor");
 </script>
 </body>
 </html>

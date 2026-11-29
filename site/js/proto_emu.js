@@ -25,30 +25,32 @@ export function fmtByte(b) {
   return (b & 0xff).toString(16).toUpperCase().padStart(2, "0");
 }
 
-export function decodeByte(byte) {
+export function decodeByte(byte, { qBits = 3, mBits = 4, aBits = 7 } = {}) {
   const b = byte & 0xff;
   const hi = (b >> 4) & 0xf;
   const lo = b & 0xf;
+  const q = lo & ((1 << qBits) - 1);
+  const feed = mBits === 4 ? "4 pelotas por repartidor" : `Puentes activos de M1–M${mBits}`;
   switch (hi) {
-    case 0x0: return { byte: b, op: "LOAD_Q", arg: lo & 7, asm: `LOAD Q, ${lo & 7}`, action: `Ajusta Q1–Q3 = ${lo & 7}` };
-    case 0x1: return { byte: b, op: "LOAD_M", arg: lo, asm: `LOAD M, ${lo}`, action: `Ajusta M1–M4 = ${lo}` };
-    case 0x2: return { byte: b, op: "CLR_A", arg: 0, asm: "CLR A", action: "Vacía A1–A7 (A = 0, CF = 0)" };
-    case 0x3: return { byte: b, op: "ADD", arg: 0, asm: "ADD", action: "4 pelotas por repartidor → A += M" };
-    case 0x4: return { byte: b, op: "SUB", arg: 0, asm: "SUB", action: "4 pelotas por repartidor → A -= M" };
+    case 0x0: return { byte: b, op: "LOAD_Q", arg: q, asm: `LOAD Q, ${q}`, action: `Ajusta Q1–Q${qBits} = ${q}` };
+    case 0x1: return { byte: b, op: "LOAD_M", arg: lo, asm: `LOAD M, ${lo}`, action: `Ajusta M1–M${mBits} = ${lo}` };
+    case 0x2: return { byte: b, op: "CLR_A", arg: 0, asm: "CLR A", action: `Vacía A1–A${aBits} (A = 0, CF = 0)` };
+    case 0x3: return { byte: b, op: "ADD", arg: 0, asm: "ADD", action: `${feed} → A += M` };
+    case 0x4: return { byte: b, op: "SUB", arg: 0, asm: "SUB", action: `${feed} → A -= M` };
     case 0x5:
       if (lo === 1) return { byte: b, op: "INC_Q", arg: 0, asm: "INC Q", action: "1 pelota en Q → Q += 1" };
       if (lo === 2) return { byte: b, op: "INC_M", arg: 0, asm: "INC M", action: "Incrementa M += 1 (para impares en √N)" };
       return { byte: b, op: "DEC_Q", arg: 0, asm: "DEC Q", action: "1 pelota en Q → Q -= 1" };
     case 0x6: return { byte: b, op: "INC_A", arg: 0, asm: "INC A", action: "1 pelota en A1 → A += 1" };
     case 0x7:
-      if (lo === 0) return { byte: b, op: "MOV_MA", arg: 0, asm: "MOV M, A", action: "Copia los 4 bits bajos de A hacia M" };
-      if (lo === 1) return { byte: b, op: "SWAP_AM", arg: 0, asm: "SWAP A, M", action: "Intercambia A[3:0] ↔ M (para Fibonacci / Euclides)" };
+      if (lo === 0) return { byte: b, op: "MOV_MA", arg: 0, asm: "MOV M, A", action: `Copia los ${mBits} bits bajos de A hacia M` };
+      if (lo === 1) return { byte: b, op: "SWAP_AM", arg: 0, asm: "SWAP A, M", action: `Intercambia A[${mBits - 1}:0] ↔ M` };
       if (lo === 2) return { byte: b, op: "SHL_A", arg: 0, asm: "SHL A", action: "Desplaza A un bit a la izquierda (A × 2)" };
-      if (lo === 3) return { byte: b, op: "MOV_MQ", arg: 0, asm: "MOV M, Q", action: "Copia Q (3 bits) hacia M (para Gauss / N²)" };
+      if (lo === 3) return { byte: b, op: "MOV_MQ", arg: 0, asm: "MOV M, Q", action: `Copia Q (${qBits} bits) hacia M` };
       return { byte: b, op: "NOP", arg: 0, asm: "NOP", action: "Sin operación" };
     case 0x8: return { byte: b, op: "JNZ", arg: lo, asm: `JNZ ${lo.toString(16).toUpperCase()}`, action: `Si NOR(Q)=0 (Q≠0), salta a [${lo.toString(16).toUpperCase()}]` };
     case 0x9: return { byte: b, op: "JZ", arg: lo, asm: `JZ ${lo.toString(16).toUpperCase()}`, action: `Si NOR(Q)=1 (Q=0), salta a [${lo.toString(16).toUpperCase()}]` };
-    case 0xa: return { byte: b, op: "JC", arg: lo, asm: `JC ${lo.toString(16).toUpperCase()}`, action: `Si CF=1 (A7), salta a [${lo.toString(16).toUpperCase()}]` };
+    case 0xa: return { byte: b, op: "JC", arg: lo, asm: `JC ${lo.toString(16).toUpperCase()}`, action: `Si CF=1 (A${aBits}), salta a [${lo.toString(16).toUpperCase()}]` };
     case 0xf: return { byte: b, op: "HALT", arg: 0, asm: "HALT", action: "Detiene el secuenciador" };
     default:  return { byte: b, op: "NOP", arg: 0, asm: "NOP", action: "Sin operación" };
   }
@@ -198,14 +200,14 @@ export class ProtoCPU {
 
   peek() {
     if (this.halted) return null;
-    return decodeByte(this.mem[this.pc & 0xf]);
+    return decodeByte(this.mem[this.pc & 0xf], this);
   }
 
   step() {
     if (this.halted) return null;
     const pcBefore = this.pc & 0xf;
     const rawByte = this.mem[pcBefore];
-    const ins = decodeByte(rawByte);
+    const ins = decodeByte(rawByte, this);
     const before = { Q: this.Q, M: this.M, A: this.A, ZF: this.ZF, CF: this.CF };
     let nextPc = (pcBefore + 1) & 0xf;
     let deltaText = ins.asm;
@@ -418,6 +420,11 @@ export function assembleGravedad8(source) {
 }
 
 export const PRO_PRESETS = {
+  sensor: {
+    label: "¿Qué cero ve JZ?",
+    title: "Experimento · Dos registros y un solo sensor",
+    asm: `LOAD Q, 1\nCLR A\nJZ FIN\nINC A\nFIN: HALT`,
+  },
   fibonacci: {
     id: "fibonacci",
     label: "Fibonacci (144)",
@@ -456,9 +463,9 @@ export const PRO_PRESETS = {
   },
   euclid: {
     id: "euclid",
-    label: "Euclides MCD",
+    label: "MCD de 15 y 6",
     title: "MCD(15, 6) = 3 — Algoritmo de Euclides (300 a.C.)",
-    desc: "Resta M de A hasta CF=1, restaura el residuo e intercambia A ↔ M hasta hallar el máximo común divisor.",
+    desc: "Ejemplo resuelto para 15 y 6. El primer residuo se obtiene con un bucle; las dos últimas restas están escritas para este par. ¿Servirían para 10 y 6?",
     asm: `; MCD(15, 6) = 3 (Euclides)\nLOAD M, 15\nCLR A\nADD         ; A = 15\nLOAD M, 6   ; M = 6\nMOD:\n  SUB       ; A -= M\n  JC REST   ; si A < 0\n  LOAD Q, 1\n  JNZ MOD\nREST:\n  ADD       ; A = residuo (3)\n  SWAP A, M ; A=6, M=3\n  SUB       ; 6-3=3\n  SUB       ; 3-3=0 -> M=3 es el MCD!\n  SWAP A, M ; deja MCD=3 en A\nHALT`,
   },
 };

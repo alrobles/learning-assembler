@@ -131,4 +131,27 @@ assert.equal(runPro(PRO_PRESETS.gauss).A, 120);
 assert.equal(runPro(PRO_PRESETS.square).A, 225);
 assert.equal(runPro(PRO_PRESETS.euclid).A, 3);
 
-console.log("[ProtoCPU Gravedad-8] OK: 18 pruebas verificadas (3/4/7b + Pro 4/8/8b: Fib 144, √49=7, 2^7=128, Gauss 120, 15^2=225, Euclides).");
+for (const qBits of [3, 4]) {
+  for (const byte of [0x07, 0x08, 0x0f]) {
+    const cpu = new ProtoCPU([byte], { qBits });
+    const expected = qBits === 4 ? byte : byte & 7;
+    assert.equal(cpu.peek().asm, `LOAD Q, ${expected}`);
+    const event = cpu.step();
+    assert.equal(event.ins.arg, expected);
+    assert.equal(event.after.Q, expected);
+  }
+}
+
+for (const [q, pc, finalA] of [[1, 3, 1], [0, 4, 0], [8, 3, 1]]) {
+  const source = PRO_PRESETS.sensor.asm.replace("LOAD Q, 1", `LOAD Q, ${q}`);
+  const cpu = new ProtoCPU(assembleGravedad8(source), { qBits: 4, mBits: 8, aBits: 8 });
+  cpu.step();
+  cpu.step();
+  const jump = cpu.step();
+  assert.equal(jump.ins.byte, 0x94);
+  assert.equal(jump.before.A, 0);
+  assert.equal(jump.after.pc, pc);
+  assert.equal(cpu.run().A, finalA);
+}
+
+console.log("[ProtoCPU Gravedad-8] OK: paridad base, presets Pro, decodificación por perfil y experimento JZ.");
