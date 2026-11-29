@@ -144,6 +144,65 @@
   .in-card input:focus { border-color: var(--gold); }
   .in-card .bin { font-size: 11px; color: var(--gold); }
 
+  /* Desglose binario visual interactivo (pesos 64 32 16 8 4 2 1) */
+  .bin-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .bb-row {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bb-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .bb-head b { color: var(--gold); }
+  .bb-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .bb-tile {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 36px;
+    padding: 4px 5px;
+    border-radius: 6px;
+    border: 1px solid #223c45;
+    background: #0b181c;
+    cursor: pointer;
+    font-family: var(--mono);
+    transition: all var(--t-fast);
+  }
+  .bb-tile:hover { border-color: var(--mint); }
+  .bb-tile .wt { font-size: 9.5px; color: #6c8d94; }
+  .bb-tile .bv { font-size: 14px; font-weight: 800; color: #6c8d94; }
+  .bb-tile.on {
+    border-color: var(--gold);
+    background: rgba(245, 158, 11, 0.16);
+  }
+  .bb-tile.on .wt { color: #fde68a; }
+  .bb-tile.on .bv { color: #fbbf24; }
+  .bb-tile.acc.on {
+    border-color: var(--mint);
+    background: rgba(45, 212, 191, 0.16);
+  }
+  .bb-tile.acc.on .wt { color: #ccfbf1; }
+  .bb-tile.acc.on .bv { color: #2dd4bf; }
+
   .formula-bar {
     background: var(--code-bg);
     border: 1px solid var(--line);
@@ -344,6 +403,8 @@
           </div>
         </div>
 
+        <div class="bin-breakdown" id="binBreakdown"></div>
+
         <div class="formula-bar">
           <span id="formulaLabel">Cálculo configurado:</span>
           <b id="formulaPreview">5 × 3 = 15</b>
@@ -505,6 +566,52 @@
     document.getElementById("binY").textContent = binOf(state.Y);
     document.getElementById("binS").textContent = binOf(state.S);
     document.getElementById("ballCounter").textContent = `Canicas: ${state.balls}`;
+
+    // Desglose binario visual interactivo (pesos -> suma explícita)
+    const bb = document.getElementById("binBreakdown");
+    bb.innerHTML = "";
+    const rows = [
+      { label: "X (3 bits)", arr: state.X, isAcc: false },
+      { label: "Y (4 bits)", arr: state.Y, isAcc: false },
+      { label: "S (7 bits)", arr: state.S, isAcc: true },
+    ];
+    for (const r of rows) {
+      const activeWeights = [];
+      for (let i = r.arr.length - 1; i >= 0; i--) {
+        if (r.arr[i] === 1) activeWeights.push(1 << i);
+      }
+      const sumExpr = activeWeights.length
+        ? `${activeWeights.join(" + ")} = ${valOf(r.arr)}`
+        : "0 (todos apagados)";
+      const rowEl = document.createElement("div");
+      rowEl.className = "bb-row";
+      rowEl.innerHTML = `
+        <div class="bb-head">
+          <span>${r.label}</span>
+          <b>${sumExpr}</b>
+        </div>
+      `;
+      const tiles = document.createElement("div");
+      tiles.className = "bb-tiles";
+      for (let i = r.arr.length - 1; i >= 0; i--) {
+        const bit = r.arr[i];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bb-tile" + (r.isAcc ? " acc" : "") + (bit ? " on" : "");
+        btn.title = `Bit ${i} (valor ${1 << i}) · clic para alternar 0 ↔ 1`;
+        btn.innerHTML = `<span class="wt">${1 << i}</span><span class="bv">${bit}</span>`;
+        btn.addEventListener("click", () => {
+          if (state.busy) return;
+          r.arr[i] ^= 1;
+          state.bitCursor = 0;
+          ping(r.isAcc ? 420 : 500);
+          render();
+        });
+        tiles.appendChild(btn);
+      }
+      rowEl.appendChild(tiles);
+      bb.appendChild(rowEl);
+    }
 
     const fp = document.getElementById("formulaPreview");
     if (state.mode === "count") fp.textContent = `${sv} + 1 = ${(sv + 1) & 127}`;
