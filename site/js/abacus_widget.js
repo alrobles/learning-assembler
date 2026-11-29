@@ -370,9 +370,10 @@ export class AbacusWidget {
   }
 
   /**
-   * Ejecuta físicamente una instrucción Gravedad-8 sobre el Ábaco real.
+   * Ejecuta físicamente una instrucción Gravedad-8 / Gravedad-H sobre el Ábaco real.
+   * memVal es opcional (usado en Gravedad-H cuando la instrucción lee de RAM de datos).
    */
-  async executeInstruction(ins) {
+  async executeInstruction(ins, memVal) {
     const basin = this.$("basin");
     basin.textContent = `EJECUTANDO: ${ins.asm}`;
     switch (ins.op) {
@@ -390,6 +391,72 @@ export class AbacusWidget {
         this.A = 0;
         this.CF = 0;
         this.ping(300);
+        this.render();
+        break;
+      case "XOR":
+      case "XOR_AQ": {
+        const mask = (ins.op === "XOR_AQ" ? (memVal ?? 0) : this.M) & this.aMask;
+        this.CF = 0;
+        for (let b = 0; b < this.aBits; b++) {
+          if ((mask >> b) & 1) {
+            // XOR físico: la canica voltea el trinquete A_b SIN propagar acarreo
+            const y = this.posA[b].y;
+            await this.roll([[350, y], [515, y]]);
+            this.A ^= (1 << b);
+            this.ping(480 + b * 28);
+            this.render();
+            await this.roll([[515, y], [580, y + 12], [580, 755], [310, 782]]);
+          }
+        }
+        break;
+      }
+      case "AND":
+        this.CF = 0;
+        this.A = (this.A & this.M) & this.aMask;
+        this.ping(420);
+        this.render();
+        break;
+      case "SHR_A":
+        this.CF = this.A & 1;
+        this.A = (this.A >> 1) & this.aMask;
+        this.ping(this.CF ? 620 : 380);
+        this.render();
+        break;
+      case "MOV_QA":
+        this.Q = this.A & this.qMask;
+        this.ping(540);
+        this.render();
+        break;
+      case "DEC_M":
+        this.M = (this.M - 1) & this.mMask;
+        this.ping(440);
+        this.render();
+        break;
+      case "DEC_A":
+        this.CF = this.A === 0 ? 1 : 0;
+        this.A = (this.A - 1) & this.aMask;
+        this.ping(360);
+        this.render();
+        break;
+      case "LOAD_AD":
+      case "LOAD_AQ":
+        this.A = (memVal ?? 0) & this.aMask;
+        this.ping(610);
+        this.render();
+        break;
+      case "LOAD_MQ":
+        this.M = (memVal ?? 0) & this.mMask;
+        this.ping(550);
+        this.render();
+        break;
+      case "SWAP_AQ":
+        this.A = (memVal ?? 0) & this.aMask;
+        this.ping(640);
+        this.render();
+        break;
+      case "STORE_DA":
+      case "STORE_QA":
+        this.ping(520);
         this.render();
         break;
       case "MOV_MA":

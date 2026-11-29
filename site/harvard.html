@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravedad-H · El Límite del Ábaco (RAM Harvard + XOR) · Dentro del silicio</title>
+<meta name="description" content="Extensión Harvard Turing-completa del Ábaco de Gravedad: 16 bytes de RAM de datos separada, direccionamiento indirecto [Q], XOR físico sin acarreo y Gauss-Jordan GF(2) ejecutado en vivo.">
+<meta name="theme-color" content="#060e10">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  main.hv-wrap {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 14px 18px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hv-hero h1 { margin: 0 0 4px; font-size: clamp(1.35rem, 2.3vw, 1.8rem); }
+  .hv-hero p { margin: 0; color: var(--muted); font-size: 14px; max-width: 860px; }
+
+  .top-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .dual-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 41fr) minmax(100px, 8fr) minmax(0, 51fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  @media (max-width: 1080px) { .dual-stage { grid-template-columns: 1fr; } }
+
+  .side-pane {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .pane-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--mint);
+  }
+  .pane-head .sub { color: var(--dim); text-transform: none; letter-spacing: 0; }
+
+  .big-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .big-box {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 7px;
+    text-align: center;
+    font-family: var(--mono);
+  }
+  .big-box.hl { border-color: var(--mint); }
+  .big-box .k { font-size: 10px; color: var(--dim); text-transform: uppercase; }
+  .big-box .v { font-size: 25px; font-weight: 800; color: var(--fg); line-height: 1.1; }
+  .big-box.hl .v { color: var(--mint); }
+
+  .bridge-pane {
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.09), var(--surface));
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 14px;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    gap: 10px;
+    font-family: var(--mono);
+  }
+  .bridge-pulse {
+    width: 100%;
+    padding: 10px 6px;
+    border-radius: 10px;
+    background: var(--code-bg);
+    border: 1px solid var(--gold);
+  }
+  .bridge-byte { font-size: 22px; font-weight: 800; color: var(--gold); }
+  .bridge-asm { font-size: 10.5px; color: #eaf4f4; font-weight: 700; margin-top: 2px; }
+  .bridge-delta { font-size: 10px; color: var(--mint); margin-top: 5px; }
+  .parity-badge {
+    width: 100%;
+    padding: 8px 6px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    border: 1px solid var(--mint);
+    background: color-mix(in srgb, var(--mint) 14%, var(--code-bg));
+    color: var(--mint);
+    line-height: 1.35;
+  }
+
+  .mem-block {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 10px;
+  }
+  .mem-block.harvard {
+    border-color: color-mix(in srgb, var(--mint) 55%, var(--line));
+    background: color-mix(in srgb, var(--mint) 4%, var(--surface-2));
+  }
+  .mem16 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; font-family: var(--mono); }
+  @media (max-width: 640px) { .mem16 { grid-template-columns: repeat(4, 1fr); } }
+
+  .mcell {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 7px;
+    padding: 4px 2px;
+    text-align: center;
+  }
+  .mcell.pc { border-color: var(--gold); background: rgba(245, 158, 11, 0.16); box-shadow: 0 0 0 1px var(--gold); }
+  .mcell .addr { font-size: 8.5px; color: #67878d; display: block; }
+  .mcell .hex { font-size: 13px; font-weight: 800; color: #eaf4f4; }
+  .mcell.pc .hex { color: #fbbf24; }
+  .mcell .mn { font-size: 8px; color: #2dd4bf; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .dcell {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 7px;
+    padding: 4px 2px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dcell:hover { border-color: var(--mint); }
+  .dcell.qptr { box-shadow: inset 0 -2px 0 var(--mint); }
+  .dcell.read { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 18%, var(--code-bg)); }
+  .dcell.write { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 20%, var(--code-bg)); }
+  .dcell .addr { font-size: 8.5px; color: #67878d; display: block; }
+  .dcell .dec { font-size: 13.5px; font-weight: 800; color: var(--fg); }
+  .dcell .bin { font-size: 8px; color: var(--dim); display: block; }
+  .dcell.nz .dec { color: var(--mint); }
+
+  .asm-area {
+    width: 100%;
+    min-height: 175px;
+    background: var(--code-bg);
+    color: var(--fg);
+    border: 1px solid var(--line2);
+    border-radius: 9px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .isa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .isa-grid code { color: var(--gold); }
+  .trace-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+  .trace-table th, .trace-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  .trace-table th:nth-child(2), .trace-table td:nth-child(2) { text-align: left; }
+  .trace-table th { color: var(--dim); font-size: 10px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#071013" stroke="#27444d"/>
+      <rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#f59e0b"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <b>Dentro del <em>silicio</em></b>
+    <span>Gravedad-H</span>
+  </a>
+  <span class="chip">RAM Harvard · [Q] Indirecto · XOR sin acarreo · Turing-completa</span>
+  <nav class="top-nav">
+    <a href="index.html">6 Niveles</a>
+    <a href="mecanica.html">Mecánica</a>
+    <a href="proto.html">Proto-CPU</a>
+    <a href="proto-pro.html">Proto Pro</a>
+    <a href="gauss.html">Gauss-Jordan</a>
+    <a href="harvard.html" class="active">Gravedad-H</a>
+    <a href="emulator.html">La Máquina</a>
+    <a href="challenges.html">Retos RE</a>
+    <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
+  </nav>
+</header>
+
+<main class="hv-wrap">
+  <div class="hv-hero">
+    <h1>Gravedad-H · El límite real del Ábaco de Gravedad</h1>
+    <p>Añadimos las 3 piezas exactas que convierten una calculadora mecánica en una <b>computadora Harvard universal</b>: <b>RAM de datos separada</b> (<code>D[0..F]</code>), <b>direccionamiento indirecto</b> (<code>[Q]</code>) y <b><code>XOR</code> físico sin acarreo</b> (las canicas voltean <code>A</code> sin propagar carry).</p>
+  </div>
+
+  <div class="top-strip">
+    <div class="pills" id="hvPills"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <span class="mono" style="font-size:12px;color:var(--dim)" id="hvStepLabel">Paso 0 · PC=0</span>
+      <button class="btn btn-gold" style="padding:8px 16px" id="hvBtnStep">Paso →</button>
+      <button class="btn btn-primary" style="padding:8px 14px" id="hvBtnPlay">▶ Ejecutar</button>
+      <button class="btn btn-ghost" style="padding:8px 12px" id="hvBtnRerun" title="Vuelve PC=0 conservando la RAM de datos actual (ideal para descifrar XOR)">↻ Re-ejecutar</button>
+      <button class="btn btn-ghost" style="padding:8px 12px" id="hvBtnReset">↺ Reiniciar</button>
+    </div>
+  </div>
+
+  <div class="dual-stage">
+    <!-- IZQUIERDA: Ábaco de Gravedad 4/8/8 -->
+    <section class="side-pane">
+      <div class="pane-head">
+        <span>1 · Ábaco de Gravedad (4b / 8b / 8b + XOR sin carry)</span>
+        <span class="sub" id="hvAbAction">listo</span>
+      </div>
+      <div id="hvAbacusMount"></div>
+      <div class="big-readout">
+        <div class="big-box"><div class="k">Q (puntero 0–15)</div><div class="v" id="hvBigQ">0</div></div>
+        <div class="big-box"><div class="k">M (8b · 0–255)</div><div class="v" id="hvBigM">0</div></div>
+        <div class="big-box hl"><div class="k">A (8b · 0–255)</div><div class="v" id="hvBigA">0</div></div>
+      </div>
+    </section>
+
+    <!-- CENTRO: Puente -->
+    <aside class="bridge-pane">
+      <div style="font-size:10px;color:var(--gold);letter-spacing:0.1em">HARVARD</div>
+      <div class="bridge-pulse">
+        <div class="bridge-byte" id="hvBrByte">B0</div>
+        <div class="bridge-asm" id="hvBrAsm">LOAD A, [0]</div>
+        <div class="bridge-delta" id="hvBrDelta">pulsa Paso →</div>
+      </div>
+      <div class="parity-badge" id="hvParity">Q/M/A/ZF/CF<br>= ✓ OK</div>
+    </aside>
+
+    <!-- DERECHA: Memoria Harvard separada (Programa + Datos) + Editor -->
+    <section class="side-pane">
+      <div class="pane-head">
+        <span>2 · Arquitectura Harvard (Programa ≠ Datos)</span>
+        <span class="sub" id="hvPresetTitle"></span>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--muted)" id="hvPresetDesc"></p>
+
+      <!-- RAM de Programa -->
+      <div class="mem-block">
+        <div class="pane-head" style="margin-bottom:6px">
+          <span>Memoria de Programa · P[0..F] (16 bytes)</span>
+          <span class="sub">Instrucciones (PC en dorado)</span>
+        </div>
+        <div class="mem16" id="hvProgGrid"></div>
+      </div>
+
+      <!-- RAM de Datos Harvard -->
+      <div class="mem-block harvard">
+        <div class="pane-head" style="margin-bottom:6px">
+          <span>RAM de Datos · D[0..F] (16 bytes · clic para editar)</span>
+          <span class="sub">Subrayado = Q · Verde = lectura · Dorado = escritura</span>
+        </div>
+        <div class="mem16" id="hvDataGrid"></div>
+        <div style="margin-top:6px;font-family:var(--mono);font-size:11.5px;color:var(--dim)" id="hvDataSummary"></div>
+      </div>
+
+      <!-- Sigue la pista -->
+      <details open>
+        <summary style="cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--mint)">
+          Sigue la pista (últimos 8 pasos · incluye accesos a D[i])
+        </summary>
+        <table class="trace-table" style="margin-top:6px">
+          <thead>
+            <tr><th>#</th><th>PC→PC</th><th>Op</th><th>RAM</th><th>Q</th><th>M</th><th>A</th></tr>
+          </thead>
+          <tbody id="hvTraceBody"></tbody>
+        </table>
+      </details>
+
+      <!-- Editor ensamblador Gravedad-H -->
+      <details>
+        <summary style="cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--gold)">
+          Editor ensamblador Gravedad-H (2 pasadas · etiquetas + RAM)
+        </summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <textarea class="asm-area" id="hvAsmInput" spellcheck="false"></textarea>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <button class="btn btn-gold" style="padding:7px 14px" id="hvBtnAssemble">Ensamblar y cargar →</button>
+            <span class="mono" style="font-size:12px;color:#fca5a5" id="hvAsmErr"></span>
+          </div>
+          <div class="isa-grid">
+            <span><code>LOAD A,[d]</code> / <code>STORE [d],A</code></span>
+            <span><code>LOAD A,[Q]</code> / <code>STORE [Q],A</code></span>
+            <span><code>LOAD M,[Q]</code> / <code>SWAP A,[Q]</code></span>
+            <span><code>XOR</code> / <code>XOR A,[Q]</code> (sin carry)</span>
+            <span><code>AND</code> / <code>SHR A</code> / <code>SHL A</code></span>
+            <span><code>MOV Q,A</code> / <code>MOV M,A</code> / <code>MOV M,Q</code></span>
+            <span><code>ADD</code> / <code>SUB</code> / <code>CLR A</code></span>
+            <span><code>JNZ</code> / <code>JZ</code> / <code>JC</code> / <code>HALT</code></span>
+          </div>
+        </div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script src="js/theme.js"></script>
+<script type="module">
+  import { AbacusWidget } from "./js/abacus_widget.js";
+  import { checkParity } from "./js/proto_emu.js";
+  import {
+    HARVARD_BITS,
+    HarvardCPU,
+    decodeHarvard,
+    assembleHarvard,
+    HARVARD_PRESETS,
+    fmtByte,
+  } from "./js/harvard_emu.js";
+
+  const hex1 = (n) => (n & 0xf).toString(16).toUpperCase();
+  const abacus = new AbacusWidget(document.getElementById("hvAbacusMount"), HARVARD_BITS);
+  const cpu = new HarvardCPU();
+
+  let currentKey = "gf2_gauss";
+  let currentBytes = [];
+  let currentInitData = [];
+  let busy = false;
+  let playing = false;
+  let timer = null;
+  let trace = [];
+
+  const pillsEl = document.getElementById("hvPills");
+  Object.values(HARVARD_PRESETS).forEach((p) => {
+    const b = document.createElement("button");
+    b.className = "pill";
+    b.dataset.key = p.id;
+    b.textContent = p.label;
+    b.addEventListener("click", () => loadPreset(p.id));
+    pillsEl.appendChild(b);
+  });
+
+  function loadPreset(key) {
+    stopPlay();
+    currentKey = key;
+    const p = HARVARD_PRESETS[key];
+    currentBytes = assembleHarvard(p.asm);
+    currentInitData = [...p.initData];
+    cpu.load(currentBytes, currentInitData);
+    abacus.reset(0, 0, 0);
+    trace = [];
+
+    document.querySelectorAll("#hvPills .pill").forEach((el) => {
+      el.classList.toggle("active", el.dataset.key === key);
+    });
+    document.getElementById("hvPresetTitle").textContent = p.title;
+    document.getElementById("hvPresetDesc").textContent = p.desc;
+    document.getElementById("hvAsmInput").value = p.asm;
+    document.getElementById("hvAsmErr").textContent = "";
+    document.getElementById("hvAbAction").textContent = "listo";
+    render();
+  }
+
+  function render() {
+    abacus.render();
+    document.getElementById("hvStepLabel").textContent = `Paso ${cpu.steps} · PC=${hex1(cpu.pc)}`;
+    document.getElementById("hvBtnStep").disabled = cpu.halted || busy;
+    document.getElementById("hvBtnReset").disabled = busy;
+    document.getElementById("hvBtnRerun").disabled = busy;
+    document.getElementById("hvBigQ").textContent = abacus.Q;
+    document.getElementById("hvBigM").textContent = abacus.M;
+    document.getElementById("hvBigA").textContent = abacus.A;
+
+    const next = cpu.peek();
+    document.getElementById("hvBrByte").textContent = fmtByte(next.byte);
+    document.getElementById("hvBrAsm").textContent = next.asm;
+
+    const parity = checkParity(abacus, cpu);
+    document.getElementById("hvParity").innerHTML = busy
+      ? "Paso en curso…"
+      : parity.ok ? "Q/M/A/ZF/CF<br>= ✓ OK" : `≠ ${parity.diff}`;
+
+    // Memoria de programa P[0..F]
+    const pg = document.getElementById("hvProgGrid");
+    pg.innerHTML = "";
+    for (let i = 0; i < 16; i++) {
+      const dec = decodeHarvard(cpu.prog[i]);
+      const cell = document.createElement("div");
+      cell.className = "mcell" + (i === cpu.pc ? " pc" : "");
+      cell.innerHTML = `<span class="addr">P${hex1(i)}</span><span class="hex">${fmtByte(dec.byte)}</span><span class="mn">${dec.asm}</span>`;
+      pg.appendChild(cell);
+    }
+
+    // RAM de datos D[0..F] (clickable para editar)
+    const dg = document.getElementById("hvDataGrid");
+    dg.innerHTML = "";
+    for (let i = 0; i < 16; i++) {
+      const val = cpu.data[i];
+      const cell = document.createElement("div");
+      const cls = ["dcell"];
+      if (val !== 0) cls.push("nz");
+      if (i === cpu.Q) cls.push("qptr");
+      if (i === cpu.lastDataAddr) cls.push(cpu.lastDataOp === "R" ? "read" : "write");
+      cell.className = cls.join(" ");
+      const binStr = val.toString(2).padStart(4, "0").slice(-4);
+      cell.title = `Clic para editar D[${hex1(i)}] (actual: ${val} = 0x${fmtByte(val)} = 0b${val.toString(2).padStart(8, "0")})`;
+      cell.innerHTML = `<span class="addr">D[${hex1(i)}]</span><span class="dec">${val}</span><span class="bin">${binStr}</span>`;
+      cell.addEventListener("click", () => {
+        if (busy) return;
+        const raw = window.prompt(`Nuevo valor decimal (0–255) para D[${hex1(i)}]:`, String(cpu.data[i]));
+        if (raw === null) return;
+        const n = parseInt(raw, 10);
+        if (!Number.isNaN(n) && n >= 0 && n <= 255) {
+          cpu.data[i] = n;
+          render();
+        }
+      });
+      dg.appendChild(cell);
+    }
+
+    // Resumen legible de datos (si es GF(2) muestra filas binarias, si es XOR cipher muestra ASCII)
+    const sumEl = document.getElementById("hvDataSummary");
+    if (currentKey === "gf2_gauss") {
+      const r0 = cpu.data[0].toString(2).padStart(3, "0");
+      const r1 = cpu.data[1].toString(2).padStart(3, "0");
+      sumEl.textContent = `Filas GF(2) en RAM: F1=[${r0[0]} ${r0[1]} │ ${r0[2]}] (D[0]=${cpu.data[0]}) · F2=[${r1[0]} ${r1[1]} │ ${r1[2]}] (D[1]=${cpu.data[1]})`;
+    } else if (currentKey === "xorcipher") {
+      const txt = Array.from(cpu.data.slice(0, 6)).map((c) => (c >= 32 && c <= 126 ? String.fromCharCode(c) : "·")).join("");
+      sumEl.textContent = `Mensaje D[0..5] en ASCII: "${txt}" · Pulsa «↻ Re-ejecutar» para cifrar/descifrar.`;
+    } else {
+      sumEl.textContent = `Puntero actual Q = ${cpu.Q} → D[${hex1(cpu.Q)}] = ${cpu.data[cpu.Q]} (0x${fmtByte(cpu.data[cpu.Q])})`;
+    }
+
+    // Traza
+    document.getElementById("hvTraceBody").innerHTML = trace.map((t) => {
+      const ramInfo = t.dataAddr >= 0 ? `${t.dataOp} D[${hex1(t.dataAddr)}]=${t.after.data[t.dataAddr]}` : "—";
+      return `<tr><td>${t.num}</td><td>${hex1(t.pc)}→${hex1(t.after.pc)}</td><td>${t.ins.asm}</td><td>${ramInfo}</td><td>${t.after.Q}</td><td>${t.after.M}</td><td>${t.after.A}</td></tr>`;
+    }).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--dim)">Pulsa Paso → para iniciar.</td></tr>`;
+  }
+
+  async function doStep() {
+    if (busy || cpu.halted) return false;
+    busy = true;
+    render();
+    try {
+      const ev = cpu.step();
+      document.getElementById("hvBrByte").textContent = fmtByte(ev.ins.byte);
+      document.getElementById("hvBrAsm").textContent = ev.ins.asm;
+      document.getElementById("hvBrDelta").textContent = ev.dataAddr >= 0
+        ? `D[${hex1(ev.dataAddr)}] ↔ A=${ev.after.A}`
+        : `A:${ev.before.A}→${ev.after.A} · Q:${ev.before.Q}→${ev.after.Q}`;
+      document.getElementById("hvAbAction").textContent = ev.ins.action;
+
+      await abacus.executeInstruction(ev.ins, ev.memVal);
+      trace.push({ ...ev, num: cpu.steps });
+      if (trace.length > 8) trace.shift();
+      return !cpu.halted;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function stopPlay() {
+    playing = false;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    document.getElementById("hvBtnPlay").textContent = "▶ Ejecutar";
+  }
+
+  async function playLoop() {
+    if (!playing) return;
+    const more = await doStep();
+    if (!more || !playing) { stopPlay(); return; }
+    timer = setTimeout(playLoop, 220);
+  }
+
+  document.getElementById("hvBtnStep").addEventListener("click", () => { stopPlay(); doStep(); });
+  document.getElementById("hvBtnPlay").addEventListener("click", () => {
+    if (playing) { stopPlay(); return; }
+    if (cpu.halted) {
+      // Re-ejecuta conservando RAM si ya terminó
+      cpu.reset();
+      abacus.reset(0, 0, 0);
+      trace = [];
+    }
+    playing = true;
+    document.getElementById("hvBtnPlay").textContent = "⏸ Pausar";
+    playLoop();
+  });
+  document.getElementById("hvBtnRerun").addEventListener("click", () => {
+    stopPlay();
+    cpu.reset(); // conserva cpu.data intacta
+    abacus.reset(0, 0, 0);
+    trace = [];
+    render();
+  });
+  document.getElementById("hvBtnReset").addEventListener("click", () => loadPreset(currentKey));
+  document.getElementById("hvBtnAssemble").addEventListener("click", () => {
+    stopPlay();
+    try {
+      const bytes = assembleHarvard(document.getElementById("hvAsmInput").value);
+      currentBytes = bytes;
+      const keepData = Array.from(cpu.data);
+      cpu.load(bytes, keepData);
+      abacus.reset(0, 0, 0);
+      trace = [];
+      document.getElementById("hvAsmErr").textContent = `✓ Ensamblado (${bytes.length} bytes)`;
+      render();
+    } catch (err) {
+      document.getElementById("hvAsmErr").textContent = err.message;
+    }
+  });
+
+  loadPreset("gf2_gauss");
+</script>
+</body>
+</html>
