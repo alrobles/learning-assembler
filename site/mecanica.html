@@ -306,16 +306,16 @@
       <div class="eyebrow">Computación mecánica por gravedad · diseño propio</div>
       <h1>Ábaco de Gravedad (3 bits × 4 bits)</h1>
       <p>
-        Escribe <b>cualquier valor</b> en <code>X (0–7)</code>, <code>Y (0–15)</code> o <code>S (0–127)</code> —o toca
+        Escribe <b>cualquier valor</b> en <code>Q (0–7)</code>, <code>M (0–15)</code> o <code>A (0–127)</code> —o toca
         directamente cualquier compuerta en el tablero— y suelta las canicas para ver cómo la gravedad cae de arriba hacia abajo
         y calcula <b>conteos, sumas, restas y multiplicaciones</b>.
       </p>
     </div>
     <div class="pills" id="modePills">
       <button class="pill-btn" data-mode="count">CONTAR (+1)</button>
-      <button class="pill-btn" data-mode="add">SUMAR (S + Y)</button>
-      <button class="pill-btn" data-mode="sub">RESTAR (S − Y)</button>
-      <button class="pill-btn active" data-mode="mul">MULTIPLICAR (X × Y)</button>
+      <button class="pill-btn" data-mode="add">SUMAR (A + M)</button>
+      <button class="pill-btn" data-mode="sub">RESTAR (A − M)</button>
+      <button class="pill-btn active" data-mode="mul">MULTIPLICAR (Q × M)</button>
     </div>
   </div>
 
@@ -370,16 +370,16 @@
 
         <!-- Marcos de las 3 columnas -->
         <rect class="zone-plate" x="34" y="128" width="162" height="260" rx="10"/>
-        <text x="46" y="146" class="plate-title">COL 1 · X (Trinquetes)</text>
-        <text x="46" y="378" class="plate-sub">Resta 1 por impacto ↓</text>
+        <text x="46" y="146" class="plate-title">COL 1 · Q1–Q3</text>
+        <text x="46" y="378" class="plate-sub">Multiplicador (3 bits)</text>
 
         <rect class="zone-plate" x="214" y="128" width="162" height="334" rx="10"/>
-        <text x="226" y="146" class="plate-title">COL 2 · Y (Agujeros)</text>
-        <text x="226" y="452" class="plate-sub">0=agujero · 1=puente →</text>
+        <text x="226" y="146" class="plate-title">COL 2 · M1–M4</text>
+        <text x="226" y="452" class="plate-sub">Memoria: 0=agujero · 1=→</text>
 
         <rect class="zone-plate" x="392" y="128" width="214" height="534" rx="10"/>
-        <text x="404" y="146" class="plate-title">COL 3 · S (Trinquetes)</text>
-        <text x="404" y="652" class="plate-sub">0→1 sale · 1→0 cae ↓</text>
+        <text x="404" y="146" class="plate-title">COL 3 · A1–A7</text>
+        <text x="404" y="652" class="plate-sub">Acumulador ↓ (0–127)</text>
 
         <!-- Capas dinámicas de compuertas -->
         <g id="layerX"></g>
@@ -401,17 +401,17 @@
         <div class="eyebrow">Introduce tus números (o toca las compuertas)</div>
         <div class="inputs-grid">
           <div class="in-card">
-            <label for="inX">X (0–7)</label>
+            <label for="inX">Q (0–7)</label>
             <input id="inX" type="number" min="0" max="7" value="5">
             <div class="bin" id="binX">101₂</div>
           </div>
           <div class="in-card">
-            <label for="inY">Y (0–15)</label>
+            <label for="inY">M (0–15)</label>
             <input id="inY" type="number" min="0" max="15" value="3">
             <div class="bin" id="binY">0011₂</div>
           </div>
           <div class="in-card acc">
-            <label for="inS">S (0–127)</label>
+            <label for="inS">A (0–127)</label>
             <input id="inS" type="number" min="0" max="127" value="0">
             <div class="bin" id="binS">0000000₂</div>
           </div>
@@ -427,7 +427,7 @@
         <div class="ctrl-row">
           <button class="btn btn-gold" id="btnDropOne">Soltar 1 paso →</button>
           <button class="btn btn-primary" id="btnRunAuto">Ejecutar todo</button>
-          <button class="btn btn-ghost" id="btnZeroS">S = 0</button>
+          <button class="btn btn-ghost" id="btnZeroS">A = 0</button>
         </div>
 
         <div class="speed-row">
@@ -530,10 +530,10 @@
     bitCursor: 0,
   };
 
-  // Posiciones verticales (bit 0 arriba -> bit N abajo: el acarreo cae por gravedad!)
-  const POS_X = [0, 1, 2].map((i) => ({ x: 115, y: 190 + i * 74, weight: 1 << i, name: `X${i}` }));
-  const POS_Y = [0, 1, 2, 3].map((i) => ({ x: 295, y: 190 + i * 74, weight: 1 << i, name: `Y${i}` }));
-  const POS_S = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 470, y: 190 + i * 74, weight: 1 << i, name: `S${i}` }));
+  // Posiciones verticales (Q1..Q3, M1..M4, A1..A7: el acarreo cae por gravedad ↓)
+  const POS_X = [0, 1, 2].map((i) => ({ x: 115, y: 190 + i * 74, weight: 1 << i, name: `Q${i + 1}` }));
+  const POS_Y = [0, 1, 2, 3].map((i) => ({ x: 295, y: 190 + i * 74, weight: 1 << i, name: `M${i + 1}` }));
+  const POS_S = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 470, y: 190 + i * 74, weight: 1 << i, name: `A${i + 1}` }));
 
   let audioCtx = null;
   function ping(freq = 480) {
@@ -655,9 +655,9 @@
     const bb = document.getElementById("binBreakdown");
     bb.innerHTML = "";
     const rows = [
-      { label: "X (3 bits)", arr: state.X, isAcc: false },
-      { label: "Y (4 bits)", arr: state.Y, isAcc: false },
-      { label: "S (7 bits)", arr: state.S, isAcc: true },
+      { label: "Q1–Q3 (Multiplicador)", arr: state.X, isAcc: false },
+      { label: "M1–M4 (Memoria)", arr: state.Y, isAcc: false },
+      { label: "A1–A7 (Acumulador)", arr: state.S, isAcc: true },
     ];
     for (const r of rows) {
       const activeWeights = [];
@@ -853,7 +853,7 @@
       const before = valOf(state.S);
       const flips = await rippleAdd(0);
       const after = valOf(state.S);
-      setNarr("CONTAR (+1)", `Acumulador S: ${before} → ${after}`, `La canica entró arriba en <b>S0 (peso 1)</b> y volteó <b>${flips}</b> compuerta(s) cayendo hacia abajo.`, `S = ${after} · LISTO`);
+      setNarr("CONTAR (+1)", `Acumulador A: ${before} → ${after}`, `La canica entró arriba en <b>A1 (peso 1)</b> y volteó <b>${flips}</b> trinquete(s) cayendo hacia abajo.`, `A = ${after} · LISTO`);
       state.busy = false;
       return true;
     }
@@ -861,7 +861,7 @@
     if (state.mode === "add" || state.mode === "sub") {
       if (state.bitCursor >= 4) {
         state.bitCursor = 0;
-        setNarr("LISTO", `Cálculo terminado: S = ${valOf(state.S)}`, `Se probaron las 4 compuertas con agujero de <b>Y (${valOf(state.Y)})</b> sobre el acumulador S.`, `FIN · S = ${valOf(state.S)}`);
+        setNarr("LISTO", `Cálculo terminado: A = ${valOf(state.S)}`, `Se probaron las 4 compuertas con agujero de <b>M (${valOf(state.Y)})</b> sobre el acumulador A.`, `FIN · A = ${valOf(state.S)}`);
         state.busy = false;
         return false;
       }
@@ -871,10 +871,10 @@
       if (state.Y[b] === 0) {
         await dropIntoHole(b);
         setNarr(
-          `Compuerta Y${b} = 0 (Agujero)`,
-          `La pelota cayó por el agujero de Y${b}: no suma nada`,
-          `Como <b>Y${b} = 0</b>, la barrera dejó el <b>agujero abierto</b>. La pelota se escapó por ahí y no cruzó hacia <b>S${b}</b> — ¡así funciona un <code>IF (bit == 1)</code> físico!`,
-          `Y${b}=0 → agujero`
+          `Compuerta M${b + 1} = 0 (Agujero)`,
+          `La pelota cayó por el agujero de M${b + 1}: no suma nada`,
+          `Como <b>M${b + 1} = 0</b>, la barrera dejó el <b>agujero abierto</b>. La pelota se escapó por ahí y no cruzó hacia <b>A${b + 1}</b> — ¡así funciona un <code>IF (bit == 1)</code> físico!`,
+          `M${b + 1}=0 → agujero`
         );
         state.busy = false;
         return state.bitCursor < 4;
@@ -882,17 +882,17 @@
       if (state.mode === "add") {
         await rippleAdd(b);
         const after = valOf(state.S);
-        setNarr(`SUMAR · Bit Y${b} = 1`, `Puente cerrado → sumó +${w}: S pasó de ${before} → ${after}`, `Como <b>Y${b} = 1</b>, la barrera tapó el agujero y guió la pelota directo al trinquete <b>S${b}</b> sumando <b>+${w}</b>.`, `S = ${after}`);
+        setNarr(`SUMAR · Bit M${b + 1} = 1`, `Puente cerrado → sumó +${w}: A pasó de ${before} → ${after}`, `Como <b>M${b + 1} = 1</b>, la barrera tapó el agujero y guió la pelota directo al trinquete <b>A${b + 1}</b> sumando <b>+${w}</b>.`, `A = ${after}`);
       } else {
         if (before < w) {
-          setNarr("TOPE EN 0", `No se puede restar ${w} a ${before} sin negativos`, `Escribe un valor mayor en <b>S</b> (por ejemplo 40) para ver la cascada de préstamos.`, `S = ${before}`);
+          setNarr("TOPE EN 0", `No se puede restar ${w} a ${before} sin negativos`, `Escribe un valor mayor en <b>A</b> (por ejemplo 40) para ver la cascada de préstamos.`, `A = ${before}`);
           state.bitCursor = 0;
           state.busy = false;
           return false;
         }
         await rippleSub(b);
         const after = valOf(state.S);
-        setNarr(`RESTAR · Bit Y${b} = 1`, `Puente cerrado → restó −${w}: S pasó de ${before} → ${after}`, `Como <b>Y${b} = 1</b>, la barrera guió la pelota hacia <b>S${b}</b> restando <b>${w}</b> y pidiendo préstamo hacia abajo cuando encontró un 0.`, `S = ${after}`);
+        setNarr(`RESTAR · Bit M${b + 1} = 1`, `Puente cerrado → restó −${w}: A pasó de ${before} → ${after}`, `Como <b>M${b + 1} = 1</b>, la barrera guió la pelota hacia <b>A${b + 1}</b> restando <b>${w}</b> y pidiendo préstamo hacia abajo cuando encontró un 0.`, `A = ${after}`);
       }
       state.busy = false;
       return state.bitCursor < 4;
@@ -902,7 +902,7 @@
       const xBefore = valOf(state.X);
       const yVal = valOf(state.Y);
       if (xBefore === 0) {
-        setNarr("FIN · Multiplicación lista", `Resultado final en S = ${valOf(state.S)}`, `La columna <b>X llegó a 0</b>. La gravedad completó el producto en el Acumulador S.`, `FIN · S = ${valOf(state.S)}`);
+        setNarr("FIN · Multiplicación lista", `Resultado final en A = ${valOf(state.S)}`, `La columna <b>Q llegó a 0</b>. La gravedad completó el producto en el Acumulador A.`, `FIN · A = ${valOf(state.S)}`);
         state.busy = false;
         return false;
       }
@@ -914,10 +914,10 @@
       const afterS = valOf(state.S);
       const xAfter = valOf(state.X);
       setNarr(
-        `MULTIPLICAR · Quedan X=${xAfter}`,
-        `Vuelta lista: X (${xBefore}→${xAfter}) y S += ${yVal} → ${afterS}`,
-        `La primera canica bajó por <b>X</b> descontando 1 vuelta; luego cada bit encendido de <b>Y (${yVal})</b> cruzó su puente hacia <b>S</b> (${beforeS} → <b>${afterS}</b>).`,
-        xAfter === 0 ? `FIN · S = ${afterS}` : `Faltan ${xAfter} vueltas`
+        `MULTIPLICAR · Quedan Q=${xAfter}`,
+        `Vuelta lista: Q (${xBefore}→${xAfter}) y A += ${yVal} → ${afterS}`,
+        `La primera canica bajó por <b>Q1–Q3</b> descontando 1 vuelta; luego cada bit encendido de <b>M (${yVal})</b> cruzó su puente hacia <b>A</b> (${beforeS} → <b>${afterS}</b>).`,
+        xAfter === 0 ? `FIN · A = ${afterS}` : `Faltan ${xAfter} vueltas`
       );
       state.busy = false;
       return xAfter > 0;
@@ -945,7 +945,7 @@
     state.bitCursor = 0;
     ping(260);
     render();
-    setNarr("REINICIO", "Acumulador S puesto a 0", "Todas las compuertas S0..S6 volvieron a 0 (menta).", "COLECTOR · S = 0");
+    setNarr("REINICIO", "Acumulador A puesto a 0", "Todas las compuertas A1..A7 volvieron a 0 (menta).", "COLECTOR · A = 0");
   });
 
   document.getElementById("modePills").addEventListener("click", (e) => {
