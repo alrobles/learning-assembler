@@ -315,44 +315,7 @@
         <span class="sub" id="abacusAction">esperando byte…</span>
       </div>
 
-      <svg id="miniAbacus" viewBox="0 0 460 320" aria-label="Ábaco de Gravedad sincronizado">
-        <defs>
-          <radialGradient id="pBall" cx="32%" cy="28%" r="68%">
-            <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="40%" stop-color="#fde68a"/>
-            <stop offset="80%" stop-color="#d97706"/>
-            <stop offset="100%" stop-color="#78350f"/>
-          </radialGradient>
-        </defs>
-        <rect x="0" y="0" width="460" height="320" rx="8" fill="#071115"/>
-
-        <!-- Riel superior + 3 columnas verticales -->
-        <path d="M 410 18 L 76 18 M 76 18 L 76 268 M 205 18 L 205 220 M 350 18 L 350 286" fill="none" stroke="#1e3841" stroke-width="10" stroke-linecap="round"/>
-        <!-- Puentes M -> A -->
-        <path d="M 205 70 L 350 70 M 205 112 L 350 112 M 205 154 L 350 154 M 205 196 L 350 196" fill="none" stroke="#1e3841" stroke-width="8" stroke-linecap="round"/>
-
-        <!-- Etiquetas -->
-        <text x="76" y="42" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#38bdf8;font-weight:800">Q1–Q3 (3b)</text>
-        <text x="205" y="42" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#fbbf24;font-weight:800">M1–M4 (4b)</text>
-        <text x="350" y="42" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#2dd4bf;font-weight:800">A1–A7 (7b)</text>
-
-        <g id="abQ"></g>
-        <g id="abM"></g>
-        <g id="abA"></g>
-
-        <!-- Sensores físicos NOR(Q) y CF(A7) -->
-        <g id="abNor" transform="translate(76, 286)">
-          <rect x="-56" y="-16" width="112" height="32" rx="6" fill="#0d1e24" stroke="#25444e" stroke-width="1.4"/>
-          <text id="abNorTxt" x="0" y="4" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#7d9da3;font-weight:800">NOR(Q) · ZF=0</text>
-        </g>
-        <g id="abCf" transform="translate(350, 300)">
-          <rect x="-66" y="-14" width="132" height="28" rx="6" fill="#0d1e24" stroke="#25444e" stroke-width="1.4"/>
-          <text id="abCfTxt" x="0" y="4" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#7d9da3;font-weight:800">SENSOR CF = 0</text>
-        </g>
-
-        <!-- Pelota animada -->
-        <circle id="protoBall" cx="410" cy="18" r="8.5" fill="url(#pBall)" opacity="0"/>
-      </svg>
+      <div id="abacusMount"></div>
 
       <div class="big-readout">
         <div class="big-box"><div class="k">Q (3b)</div><div class="v" id="bigQ">0</div><div class="b" id="bigQBin">000₂</div></div>
@@ -399,6 +362,7 @@
 
 <script type="module">
   import { ProtoCPU, PRESETS, compileCustomOp, decodeByte, fmtByte, checkParity } from "./js/proto_emu.js";
+  import { AbacusWidget } from "./js/abacus_widget.js";
   import { highlightCode } from "./js/highlight.js";
   import { initThemeToggle } from "./js/theme.js";
 
@@ -412,8 +376,8 @@
   let playTimer = null;
 
   const cpu = new ProtoCPU(PRESETS.add3_7.bytes);
-  // Estado físico espejo del ábaco (para verificar paridad real bit-a-bit)
-  const abacus = { Q: 0, M: 0, A: 0, CF: 0, get ZF() { return this.Q === 0 ? 1 : 0; } };
+  // Mismo Ábaco de Gravedad completo (tolva + repartidor 1->4 + 4 ductos + trinquetes + agujeros)
+  const abacus = new AbacusWidget(document.getElementById("abacusMount"), { msPerSeg: 105 });
 
   function loadProgram(progObj, presetKey = null) {
     stopPlay();
@@ -421,10 +385,7 @@
     activeProg = progObj;
     const init = progObj.initA ? { A: progObj.initA } : {};
     cpu.load(progObj.bytes, init);
-    abacus.Q = cpu.Q;
-    abacus.M = cpu.M;
-    abacus.A = cpu.A;
-    abacus.CF = cpu.CF;
+    abacus.setState({ Q: cpu.Q, M: cpu.M, A: cpu.A, CF: cpu.CF });
     document.getElementById("abacusAction").textContent = "listo · pulsa «Paso →»";
     render();
   }
@@ -452,52 +413,6 @@
     }
   }
 
-  function drawMiniNode(parent, x, y, bit, label, isHole = false) {
-    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    g.setAttribute("transform", `translate(${x}, ${y})`);
-    const col = bit ? "#f59e0b" : "#2dd4bf";
-    if (isHole) {
-      g.innerHTML = `
-        <rect x="-24" y="-14" width="48" height="28" rx="6" fill="#0d1e24" stroke="${col}" stroke-width="1.3"/>
-        <circle cx="-12" cy="4" r="6" fill="#020608" stroke="${bit ? "#244049" : "#f43f5e"}" stroke-width="1.2"/>
-        <text x="10" y="4" text-anchor="middle" style="font-family:var(--mono);font-size:11px;fill:${col};font-weight:800">${bit}</text>
-        <text x="32" y="4" style="font-family:var(--mono);font-size:9px;fill:#7b9ba1">${label}</text>
-      `;
-    } else {
-      const rot = bit ? 28 : -28;
-      g.innerHTML = `
-        <circle r="15" fill="#0d1e24" stroke="${col}" stroke-width="1.3"/>
-        <g style="transform:rotate(${rot}deg);transition:transform 0.2s">
-          <path d="M -11 -3 L 11 -3 L 11 3 L 3 3 L 3 10 L -3 10 L -3 3 L -11 3 Z" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="1.3"/>
-        </g>
-        <text x="22" y="4" style="font-family:var(--mono);font-size:9px;fill:#7b9ba1">${label}=${bit}</text>
-      `;
-    }
-    parent.appendChild(g);
-  }
-
-  function animBall(pts) {
-    return new Promise((resolve) => {
-      const b = document.getElementById("protoBall");
-      b.setAttribute("opacity", "1");
-      let i = 0;
-      function seg() {
-        if (i >= pts.length - 1) { b.setAttribute("opacity", "0"); resolve(); return; }
-        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-        const t0 = performance.now();
-        function f(now) {
-          const t = Math.min(1, (now - t0) / 140);
-          b.setAttribute("cx", x0 + (x1 - x0) * t);
-          b.setAttribute("cy", y0 + (y1 - y0) * t);
-          if (t < 1) requestAnimationFrame(f);
-          else { i++; seg(); }
-        }
-        requestAnimationFrame(f);
-      }
-      seg();
-    });
-  }
-
   function render() {
     renderPresets();
     const p = activeProg;
@@ -505,26 +420,8 @@
     document.getElementById("stepLabel").textContent = `Paso ${cpu.steps} · PC=${cpu.pc.toString(16).toUpperCase()}`;
     document.getElementById("btnStep").disabled = cpu.halted || busy;
 
-    // 1. Ábaco compacto
-    const gQ = document.getElementById("abQ");
-    const gM = document.getElementById("abM");
-    const gA = document.getElementById("abA");
-    gQ.innerHTML = ""; gM.innerHTML = ""; gA.innerHTML = "";
-    for (let i = 0; i < 3; i++) drawMiniNode(gQ, 76, 70 + i * 52, (abacus.Q >> i) & 1, `Q${i + 1}`);
-    for (let i = 0; i < 4; i++) drawMiniNode(gM, 205, 70 + i * 42, (abacus.M >> i) & 1, `M${i + 1}`, true);
-    for (let i = 0; i < 7; i++) drawMiniNode(gA, 350, 70 + i * 33, (abacus.A >> i) & 1, `A${i + 1}`);
-
-    const norRect = document.querySelector("#abNor rect");
-    const norTxt = document.getElementById("abNorTxt");
-    norRect.setAttribute("stroke", abacus.ZF ? "#f43f5e" : "#25444e");
-    norTxt.setAttribute("fill", abacus.ZF ? "#fb7185" : "#7d9da3");
-    norTxt.textContent = abacus.ZF ? "NOR(Q) · ZF=1" : "NOR(Q) · ZF=0";
-
-    const cfRect = document.querySelector("#abCf rect");
-    const cfTxt = document.getElementById("abCfTxt");
-    cfRect.setAttribute("stroke", abacus.CF ? "#f59e0b" : "#25444e");
-    cfTxt.setAttribute("fill", abacus.CF ? "#fbbf24" : "#7d9da3");
-    cfTxt.textContent = abacus.CF ? "SENSOR CF = 1!" : "SENSOR CF = 0";
+    // 1. Ábaco completo (mismo widget que mecanica.html)
+    abacus.render();
 
     document.getElementById("bigQ").textContent = abacus.Q;
     document.getElementById("bigQBin").textContent = abacus.Q.toString(2).padStart(3, "0") + "₂";
@@ -621,21 +518,10 @@
     setTimeout(() => pulse.classList.remove("flash"), 280);
     document.getElementById("abacusAction").textContent = ev.ins.action;
 
-    // Animar la caída de la pelota en el ábaco izquierdo según la instrucción
-    const op = ev.ins.op;
-    if (op === "ADD" || op === "SUB") {
-      await animBall([[410, 18], [205, 18], [205, 112], [350, 112], [350, 260]]);
-    } else if (op === "DEC_Q" || op === "INC_Q") {
-      await animBall([[410, 18], [76, 18], [76, 174], [76, 268]]);
-    } else if (op === "INC_A") {
-      await animBall([[410, 18], [350, 18], [350, 286]]);
-    }
+    // Ejecuta FÍSICAMENTE la instrucción en el Ábaco real (con tolva, repartidor 1->4 y canicas!)
+    // Sin copiar estado: el ábaco calcula por gravedad y luego checkParity() verifica que coincida con la CPU!
+    await abacus.executeInstruction(ev.ins);
 
-    // Sincronizar el estado físico del ábaco con la operación ejecutada
-    abacus.Q = cpu.Q;
-    abacus.M = cpu.M;
-    abacus.A = cpu.A;
-    abacus.CF = cpu.CF;
     render();
     busy = false;
     return !cpu.halted;
