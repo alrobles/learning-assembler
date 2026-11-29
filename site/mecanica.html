@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ábaco de Gravedad (3×4 bits) · Dentro del silicio</title>
-<meta name="description" content="Computadora mecánica original de canicas impulsadas por gravedad: cuenta, suma, resta y multiplica registros de 3 bits × 4 bits mediante compuertas basculantes.">
+<meta name="description" content="Computadora mecánica original de columnas verticales impulsada por gravedad: introduce cualquier número en X (0-7), Y (0-15) y S (0-127) para contar, sumar, restar o multiplicar con canicas.">
 <meta name="theme-color" content="#060e10">
 <link rel="stylesheet" href="css/theme.css">
 <style>
   main.mec-wrap {
-    max-width: 1400px;
+    max-width: 1380px;
     margin: 0 auto;
     padding: 24px 20px 64px;
     display: flex;
@@ -28,13 +28,13 @@
 
   .mec-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.85fr);
+    grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.9fr);
     gap: 20px;
     align-items: start;
   }
-  @media (max-width: 1060px) { .mec-layout { grid-template-columns: 1fr; } }
+  @media (max-width: 1020px) { .mec-layout { grid-template-columns: 1fr; } }
 
-  /* Chasis original: pizarra mecanizada + rieles de latón + compuertas menta/cobre */
+  /* Chasis original de pizarra y rieles de precisión (flujo vertical por gravedad) */
   .chassis {
     background: linear-gradient(160deg, #0b181c, #071013);
     border: 2px solid #244049;
@@ -51,35 +51,36 @@
   }
   .rail-outer {
     fill: none;
-    stroke: #1b333b;
-    stroke-width: 16;
+    stroke: #182f37;
+    stroke-width: 22;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .rail-brass {
+  .rail-inner {
     fill: none;
-    stroke: #345964;
-    stroke-width: 10;
+    stroke: #264954;
+    stroke-width: 14;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .rail-center {
+  .rail-guide {
     fill: none;
-    stroke: rgba(45, 212, 191, 0.16);
+    stroke: rgba(45, 212, 191, 0.18);
     stroke-width: 2;
     stroke-dasharray: 5 5;
   }
   .zone-plate {
-    fill: rgba(13, 27, 32, 0.85);
+    fill: rgba(13, 27, 32, 0.72);
     stroke: #244049;
     stroke-width: 1.4;
+    stroke-dasharray: 4 3;
   }
   .plate-title {
     font-family: var(--mono);
     font-size: 10.5px;
     font-weight: 700;
     fill: #2dd4bf;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
   .plate-sub {
@@ -99,30 +100,64 @@
   }
   .gate-wt {
     font-family: var(--mono);
-    font-size: 9.5px;
-    fill: #84a7ad;
+    font-size: 10px;
+    fill: #91b3b8;
   }
 
   .side-col { display: flex; flex-direction: column; gap: 14px; }
-  .readout-grid {
+
+  /* Entradas numéricas arbitrarias sincronizadas con el tablero */
+  .inputs-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
-  .ro-card {
+  .in-card {
     background: var(--surface-2);
-    border: 1px solid var(--line);
+    border: 1px solid var(--line2);
     border-radius: 9px;
-    padding: 10px 8px;
+    padding: 9px 8px;
     font-family: var(--mono);
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
   }
-  .ro-card .k { font-size: 10px; color: var(--dim); text-transform: uppercase; }
-  .ro-card .v { font-size: 22px; font-weight: 800; color: var(--fg); margin: 2px 0; }
-  .ro-card .b { font-size: 11px; color: var(--gold); }
-  .ro-card.acc { border-color: var(--mint); }
-  .ro-card.acc .v { color: var(--mint); }
+  .in-card.acc { border-color: var(--mint); }
+  .in-card label { font-size: 10.5px; color: var(--dim); text-transform: uppercase; font-weight: 700; }
+  .in-card input {
+    width: 74px;
+    text-align: center;
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 6px;
+    padding: 5px 4px;
+    color: #eaf4f4;
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 800;
+    outline: none;
+  }
+  .in-card.acc input { color: var(--mint); border-color: color-mix(in srgb, var(--mint) 45%, transparent); }
+  .in-card input:focus { border-color: var(--gold); }
+  .in-card .bin { font-size: 11px; color: var(--gold); }
+
+  .formula-bar {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    color: #eaf4f4;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .formula-bar b { color: var(--mint); }
 
   .ctrl-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .speed-row {
@@ -180,7 +215,7 @@
     <b>Dentro del <em>silicio</em></b>
     <span>Ábaco de Gravedad</span>
   </a>
-  <span class="chip">Gravedad · 3×4 bits · 4 operaciones</span>
+  <span class="chip">Gravedad · 3×4 bits · Valores libres</span>
   <nav class="top-nav">
     <a href="index.html">6 Niveles</a>
     <a href="mecanica.html" class="active">Mecánica</a>
@@ -195,12 +230,12 @@
 <main class="mec-wrap">
   <div class="mec-head">
     <div>
-      <div class="eyebrow">Diseño original · computación mecánica por gravedad</div>
+      <div class="eyebrow">Computación mecánica por gravedad · diseño propio</div>
       <h1>Ábaco de Gravedad (3 bits × 4 bits)</h1>
       <p>
-        Una máquina de terrazas inclinadas donde <b>canicas metálicas</b> caen por gravedad y voltean
-        <b>compuertas basculantes</b> (`0` = menta, `1` = cobre). Toca cualquier compuerta del tablero para
-        programar tus bits y observa cómo la gravedad <b>cuenta, suma, resta y multiplica</b>.
+        Escribe <b>cualquier valor</b> en <code>X (0–7)</code>, <code>Y (0–15)</code> o <code>S (0–127)</code> —o toca
+        directamente cualquier compuerta en el tablero— y suelta las canicas para ver cómo la gravedad cae de arriba hacia abajo
+        y calcula <b>conteos, sumas, restas y multiplicaciones</b>.
       </p>
     </div>
     <div class="pills" id="modePills">
@@ -212,9 +247,9 @@
   </div>
 
   <div class="mec-layout">
-    <!-- Tablero geométrico original en terrazas diagonales -->
+    <!-- Tablero vertical de 3 columnas (flujo natural de gravedad hacia abajo) -->
     <div class="chassis">
-      <svg id="mecSvg" viewBox="0 0 760 590" aria-label="Tablero mecánico original de terrazas gravitacionales">
+      <svg id="mecSvg" viewBox="0 0 640 720" aria-label="Tablero mecánico vertical de 3 columnas">
         <defs>
           <radialGradient id="sphereGrad" cx="32%" cy="28%" r="68%">
             <stop offset="0%" stop-color="#ffffff"/>
@@ -222,130 +257,137 @@
             <stop offset="78%" stop-color="#d97706"/>
             <stop offset="100%" stop-color="#78350f"/>
           </radialGradient>
-          <pattern id="pcbGrid" width="24" height="24" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1" fill="rgba(45,212,191,0.12)"/>
+          <pattern id="pcbDots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1" fill="rgba(45,212,191,0.11)"/>
           </pattern>
         </defs>
 
         <!-- Fondo técnico -->
-        <rect x="0" y="0" width="760" height="590" rx="10" fill="#071115"/>
-        <rect x="0" y="0" width="760" height="590" rx="10" fill="url(#pcbGrid)"/>
+        <rect x="0" y="0" width="640" height="720" rx="10" fill="#071115"/>
+        <rect x="0" y="0" width="640" height="720" rx="10" fill="url(#pcbDots)"/>
 
-        <!-- Tolva superior de canicas -->
-        <rect x="24" y="16" width="290" height="36" rx="8" fill="#0f2127" stroke="#284752" stroke-width="1.5"/>
-        <text x="38" y="39" class="plate-title">TOLVA DE GRAVEDAD</text>
+        <text x="24" y="32" style="font-family:var(--display);font-size:18px;font-weight:800;fill:#eaf4f4;letter-spacing:-0.02em">ÁBACO DE GRAVEDAD · 3×4</text>
+        <text x="24" y="49" class="plate-sub">Gravedad ↓ · Toca cualquier compuerta o escribe números a la derecha</text>
+
+        <!-- Tolva superior -->
+        <rect x="330" y="16" width="286" height="32" rx="8" fill="#0f2127" stroke="#284752" stroke-width="1.5"/>
         <g id="hopperBalls"></g>
 
-        <text x="736" y="39" text-anchor="end" class="plate-sub">Clic en cualquier compuerta: 0 ↔ 1</text>
+        <!-- Riel distribuidor superior -->
+        <path class="rail-outer" d="M 565 48 L 565 78 L 115 78"/>
+        <path class="rail-inner" d="M 565 48 L 565 78 L 115 78"/>
+        <path class="rail-guide" d="M 565 48 L 565 78 L 115 78"/>
 
-        <!-- RIELES EN CASCADA DIAGONAL (geometría propia en 3 niveles horizontales) -->
-        <!-- Riel tolva -> Banco X (arriba izq) y Banco Y (arriba der) -->
-        <path class="rail-outer" d="M 314 34 L 380 34 L 380 68 L 175 95 M 380 68 L 560 95"/>
-        <path class="rail-brass" d="M 314 34 L 380 34 L 380 68 L 175 95 M 380 68 L 560 95"/>
-        <path class="rail-center" d="M 314 34 L 380 34 L 380 68 L 175 95 M 380 68 L 560 95"/>
+        <!-- Columna 1: X (izquierda) -->
+        <path class="rail-outer" d="M 115 78 L 115 655 L 320 682"/>
+        <path class="rail-inner" d="M 115 78 L 115 655 L 320 682"/>
 
-        <!-- Rampas desde Banco X hacia colector -->
-        <path class="rail-outer" d="M 175 182 L 175 235 L 70 285 L 70 532 L 380 554"/>
-        <path class="rail-brass" d="M 175 182 L 175 235 L 70 285 L 70 532 L 380 554"/>
+        <!-- Columna 2: Y (centro) -->
+        <path class="rail-outer" d="M 295 78 L 295 450"/>
+        <path class="rail-inner" d="M 295 78 L 295 450"/>
 
-        <!-- Rampas diagonales desde Banco Y (4 bits) hacia Terraza Acumulador S (bits 0..3) -->
-        <path class="rail-outer" d="M 650 182 L 650 320 M 570 182 L 570 320 M 490 182 L 490 320 M 410 182 L 410 320"/>
-        <path class="rail-brass" d="M 650 182 L 650 320 M 570 182 L 570 320 M 490 182 L 490 320 M 410 182 L 410 320"/>
+        <!-- Puentes horizontales Y -> S (peso 1, 2, 4, 8) -->
+        <path class="rail-outer" d="M 295 190 L 470 190 M 295 264 L 470 264 M 295 338 L 470 338 M 295 412 L 470 412"/>
+        <path class="rail-inner" d="M 295 190 L 470 190 M 295 264 L 470 264 M 295 338 L 470 338 M 295 412 L 470 412"/>
 
-        <!-- Riel horizontal de acarreo/préstamo a lo largo de la Terraza S (derecha -> izquierda: S0 -> S6) -->
-        <path class="rail-outer" d="M 650 375 L 170 375 L 170 465 L 650 465 L 650 532 L 380 554"/>
-        <path class="rail-brass" d="M 650 375 L 170 375 L 170 465 L 650 465 L 650 532 L 380 554"/>
-        <path class="rail-center" d="M 650 375 L 170 375"/>
+        <!-- Columna 3: Acumulador S (derecha, 7 bits de arriba hacia abajo) -->
+        <path class="rail-outer" d="M 470 78 L 470 655 L 320 682"/>
+        <path class="rail-inner" d="M 470 78 L 470 655 L 320 682"/>
+        <path class="rail-guide" d="M 470 190 L 470 645"/>
 
-        <!-- PLACA 1: Registro X (3 bits, multiplicador) -->
-        <rect class="zone-plate" x="28" y="88" width="294" height="106" rx="10"/>
-        <text x="42" y="108" class="plate-title">TERRAZA 1 · REGISTRO X (3 bits)</text>
-        <text x="308" y="108" text-anchor="end" class="plate-sub">0–7 (vueltas)</text>
+        <!-- Marcos de las 3 columnas -->
+        <rect class="zone-plate" x="34" y="128" width="162" height="260" rx="10"/>
+        <text x="46" y="146" class="plate-title">COL 1 · X (3 bits)</text>
+        <text x="46" y="378" class="plate-sub">Multiplicador (0–7)</text>
 
-        <!-- PLACA 2: Registro Y (4 bits, operando) -->
-        <rect class="zone-plate" x="356" y="88" width="376" height="106" rx="10"/>
-        <text x="370" y="108" class="plate-title">TERRAZA 2 · REGISTRO Y (4 bits)</text>
-        <text x="718" y="108" text-anchor="end" class="plate-sub">0–15 (operando)</text>
+        <rect class="zone-plate" x="214" y="128" width="162" height="334" rx="10"/>
+        <text x="226" y="146" class="plate-title">COL 2 · Y (4 bits)</text>
+        <text x="226" y="452" class="plate-sub">Operando (0–15)</text>
 
-        <!-- PLACA 3: Acumulador S (7 bits en terraza inferior) -->
-        <rect class="zone-plate" x="116" y="292" width="616" height="136" rx="10"/>
-        <text x="132" y="313" class="plate-title">TERRAZA 3 · ACUMULADOR S (7 bits · acarreo ← derecha a izquierda)</text>
-        <text x="718" y="313" text-anchor="end" class="plate-sub">0–127</text>
+        <rect class="zone-plate" x="392" y="128" width="214" height="534" rx="10"/>
+        <text x="404" y="146" class="plate-title">COL 3 · S (7 bits)</text>
+        <text x="404" y="652" class="plate-sub">Acumulador ↓ (0–127)</text>
 
-        <!-- Capas dinámicas de compuertas basculantes -->
+        <!-- Capas dinámicas de compuertas -->
         <g id="layerX"></g>
         <g id="layerY"></g>
         <g id="layerS"></g>
 
         <!-- Colector inferior -->
-        <rect x="240" y="534" width="280" height="40" rx="9" fill="#0f2127" stroke="#2dd4bf" stroke-width="1.5"/>
-        <text id="basinText" x="380" y="559" text-anchor="middle" class="plate-title">COLECTOR · LISTO PARA SOLTAR</text>
+        <rect x="210" y="666" width="220" height="38" rx="9" fill="#0f2127" stroke="#2dd4bf" stroke-width="1.5"/>
+        <text id="basinText" x="320" y="690" text-anchor="middle" class="plate-title">COLECTOR · LISTO</text>
 
         <!-- Canica metálica animada -->
-        <circle id="marble" cx="314" cy="34" r="10.5" fill="url(#sphereGrad)" stroke="#fef3c7" stroke-width="1" opacity="0"/>
+        <circle id="marble" cx="565" cy="32" r="10.5" fill="url(#sphereGrad)" stroke="#fef3c7" stroke-width="1" opacity="0"/>
       </svg>
     </div>
 
-    <!-- Panel derecho de controles y narración -->
+    <!-- Panel derecho con entradas arbitrarias + controles + narración -->
     <div class="side-col">
       <section class="panel">
-        <div class="eyebrow">Lectura binaria en vivo</div>
-        <div class="readout-grid">
-          <div class="ro-card">
-            <div class="k">X (3 bits)</div>
-            <div class="v" id="roX">5</div>
-            <div class="b" id="roXBin">101₂</div>
+        <div class="eyebrow">Introduce tus números (o toca las compuertas)</div>
+        <div class="inputs-grid">
+          <div class="in-card">
+            <label for="inX">X (0–7)</label>
+            <input id="inX" type="number" min="0" max="7" value="5">
+            <div class="bin" id="binX">101₂</div>
           </div>
-          <div class="ro-card">
-            <div class="k">Y (4 bits)</div>
-            <div class="v" id="roY">3</div>
-            <div class="b" id="roYBin">0011₂</div>
+          <div class="in-card">
+            <label for="inY">Y (0–15)</label>
+            <input id="inY" type="number" min="0" max="15" value="3">
+            <div class="bin" id="binY">0011₂</div>
           </div>
-          <div class="ro-card acc">
-            <div class="k">Acumulador S</div>
-            <div class="v" id="roS">0</div>
-            <div class="b" id="roSBin">0000000₂</div>
+          <div class="in-card acc">
+            <label for="inS">S (0–127)</label>
+            <input id="inS" type="number" min="0" max="127" value="0">
+            <div class="bin" id="binS">0000000₂</div>
           </div>
+        </div>
+
+        <div class="formula-bar">
+          <span id="formulaLabel">Cálculo configurado:</span>
+          <b id="formulaPreview">5 × 3 = 15</b>
         </div>
 
         <div class="ctrl-row">
           <button class="btn btn-gold" id="btnDropOne">Soltar 1 paso →</button>
           <button class="btn btn-primary" id="btnRunAuto">Ejecutar todo</button>
-          <button class="btn btn-ghost" id="btnZeroS">Poner S = 0</button>
+          <button class="btn btn-ghost" id="btnZeroS">S = 0</button>
         </div>
 
         <div class="speed-row">
-          <span>Velocidad de gravedad:</span>
+          <span>Velocidad de caída:</span>
           <input id="speedRange" type="range" min="1" max="5" value="3" style="accent-color:var(--mint)">
         </div>
 
         <div class="presets-row">
-          <button class="preset-btn" data-p="mul5x3">5 × 3 (= 15)</button>
-          <button class="preset-btn" data-p="mul7x9">7 × 9 (= 63)</button>
-          <button class="preset-btn" data-p="add12">Sumar +12</button>
-          <button class="preset-btn" data-p="sub15_6">Restar 15 − 6</button>
+          <button class="preset-btn" data-p="mul5x3">5 × 3</button>
+          <button class="preset-btn" data-p="mul7x15">7 × 15 (máx 105)</button>
+          <button class="preset-btn" data-p="add20_11">20 + 11</button>
+          <button class="preset-btn" data-p="sub40_13">40 − 13</button>
           <button class="preset-btn" data-p="count">Contar +1</button>
         </div>
       </section>
 
       <div class="narr-panel" aria-live="polite">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <span class="eyebrow" style="margin:0" id="mBadge">Gravedad = Cálculo</span>
+          <span class="eyebrow" style="margin:0" id="mBadge">Gravedad ↓ = Acarreo</span>
           <span class="mono" style="font-size:11.5px;color:var(--dim)" id="ballCounter">Canicas: 0</span>
         </div>
-        <h3 id="mTitle">Cómo funcionan las compuertas basculantes</h3>
+        <h3 id="mTitle">Por qué funciona mejor en vertical</h3>
         <p id="mStory">
-          Cada rombo basculante guarda un bit: inclinado a la izquierda es <b>0 (menta)</b> y a la derecha es <b>1 (cobre)</b>.
-          En <b>SUMAR/CONTAR</b>, una canica que golpea un <b>1</b> lo voltea a <b>0</b> y sigue cayendo hacia la compuerta
-          de la izquierda (acarreo). En <b>RESTAR</b>, una canica que golpea un <b>0</b> pide prestado (<i>borrow</i>) a la izquierda.
+          En la columna derecha (<b>Acumulador S</b>), el bit 1 está arriba y el bit 64 abajo.
+          Cuando una canica golpea una compuerta en <b>1 (cobre)</b>, la voltea a <b>0 (menta)</b> y la gravedad
+          la deja caer <b>directo hacia abajo</b> al siguiente bit (acarreo). Si estaba en <b>0</b>, la voltea a <b>1</b>
+          y sale hacia el colector.
         </p>
       </div>
 
       <section class="panel" style="font-size:13.5px;color:var(--muted)">
-        <div class="eyebrow">De canicas a microprocesadores</div>
+        <div class="eyebrow">Prueba cualquier combinación</div>
         <p style="margin:0">
-          Esta máquina usa <b>3 bits × 4 bits → 7 bits</b> (máximo <code>7 × 15 = 105</code>).
-          Tu CPU x86_64 aplica el mismo principio en <b>64 bits</b> usando electricidad en lugar de gravedad.
+          Puedes escribir <b>cualquier entero</b> en <code>X</code> (0–7), <code>Y</code> (0–15) y <code>S</code> inicial (0–127)
+          para comprobar cómo la gravedad calcula tu propia cuenta en binario.
         </p>
       </section>
     </div>
@@ -362,18 +404,18 @@
 
   const state = {
     mode: "mul",
-    X: [1, 0, 1],                  // X0(1), X1(2), X2(4) -> 5
-    Y: [1, 1, 0, 0],               // Y0(1), Y1(2), Y2(4), Y3(8) -> 3
-    S: [0, 0, 0, 0, 0, 0, 0],      // S0(1)..S6(64) -> 0
+    X: [1, 0, 1],                  // 5
+    Y: [1, 1, 0, 0],               // 3
+    S: [0, 0, 0, 0, 0, 0, 0],      // 0
     balls: 0,
     busy: false,
     bitCursor: 0,
   };
 
-  // Posiciones horizontales (MSB a la izquierda, LSB a la derecha — ¡como escribimos binario!)
-  const POS_X = [0, 1, 2].map((i) => ({ x: 265 - i * 90, y: 150, weight: 1 << i, name: `X${i}` }));
-  const POS_Y = [0, 1, 2, 3].map((i) => ({ x: 650 - i * 80, y: 150, weight: 1 << i, name: `Y${i}` }));
-  const POS_S = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 650 - i * 80, y: 375, weight: 1 << i, name: `S${i}` }));
+  // Posiciones verticales (bit 0 arriba -> bit N abajo: el acarreo cae por gravedad!)
+  const POS_X = [0, 1, 2].map((i) => ({ x: 115, y: 190 + i * 74, weight: 1 << i, name: `X${i}` }));
+  const POS_Y = [0, 1, 2, 3].map((i) => ({ x: 295, y: 190 + i * 74, weight: 1 << i, name: `Y${i}` }));
+  const POS_S = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 470, y: 190 + i * 74, weight: 1 << i, name: `S${i}` }));
 
   let audioCtx = null;
   function ping(freq = 480) {
@@ -394,6 +436,11 @@
 
   const valOf = (arr) => arr.reduce((acc, b, i) => acc + (b << i), 0);
   const binOf = (arr) => [...arr].reverse().join("") + "₂";
+  function setBits(arr, value) {
+    const max = (1 << arr.length) - 1;
+    const v = Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
+    for (let i = 0; i < arr.length; i++) arr[i] = (v >> i) & 1;
+  }
 
   function drawGate(parent, x, y, bit, name, weight, onToggle) {
     const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -404,27 +451,30 @@
     const stroke = bit === 1 ? "#fef3c7" : "#ccfbf1";
 
     g.innerHTML = `
-      <rect x="-30" y="-26" width="60" height="54" rx="8" fill="#0d1e24" stroke="${bit ? "#f59e0b" : "#25444e"}" stroke-width="1.4"/>
+      <rect x="-26" y="-22" width="52" height="44" rx="8" fill="#0d1e24" stroke="${bit ? "#f59e0b" : "#25444e"}" stroke-width="1.5"/>
       <g class="gate-vane" style="transform:rotate(${rot}deg)">
-        <polygon points="0,-16 18,0 0,16 -18,0" fill="${fill}" fill-opacity="0.22" stroke="${fill}" stroke-width="2"/>
-        <line x1="-16" y1="0" x2="16" y2="0" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/>
+        <polygon points="0,-14 16,0 0,14 -16,0" fill="${fill}" fill-opacity="0.22" stroke="${fill}" stroke-width="2"/>
+        <line x1="-14" y1="0" x2="14" y2="0" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/>
       </g>
       <text x="0" y="4" text-anchor="middle" class="gate-bit">${bit}</text>
-      <text x="0" y="40" text-anchor="middle" class="gate-wt">${name} (${weight})</text>
+      <text x="34" y="4" class="gate-wt">${name} (${weight})</text>
     `;
     g.addEventListener("click", onToggle);
     parent.appendChild(g);
   }
 
+  const inX = document.getElementById("inX");
+  const inY = document.getElementById("inY");
+  const inS = document.getElementById("inS");
+
   function render() {
-    // Canicas en tolva superior
     const hopper = document.getElementById("hopperBalls");
     hopper.innerHTML = "";
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 11; i++) {
       const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      c.setAttribute("cx", 198 + i * 19);
-      c.setAttribute("cy", 34);
-      c.setAttribute("r", 7.5);
+      c.setAttribute("cx", 352 + i * 22);
+      c.setAttribute("cy", 32);
+      c.setAttribute("r", 8.5);
       c.setAttribute("fill", "url(#sphereGrad)");
       hopper.appendChild(c);
     }
@@ -447,13 +497,20 @@
       state.S[i] ^= 1; ping(400); render();
     }));
 
-    document.getElementById("roX").textContent = valOf(state.X);
-    document.getElementById("roXBin").textContent = binOf(state.X);
-    document.getElementById("roY").textContent = valOf(state.Y);
-    document.getElementById("roYBin").textContent = binOf(state.Y);
-    document.getElementById("roS").textContent = valOf(state.S);
-    document.getElementById("roSBin").textContent = binOf(state.S);
+    const xv = valOf(state.X), yv = valOf(state.Y), sv = valOf(state.S);
+    if (document.activeElement !== inX) inX.value = xv;
+    if (document.activeElement !== inY) inY.value = yv;
+    if (document.activeElement !== inS) inS.value = sv;
+    document.getElementById("binX").textContent = binOf(state.X);
+    document.getElementById("binY").textContent = binOf(state.Y);
+    document.getElementById("binS").textContent = binOf(state.S);
     document.getElementById("ballCounter").textContent = `Canicas: ${state.balls}`;
+
+    const fp = document.getElementById("formulaPreview");
+    if (state.mode === "count") fp.textContent = `${sv} + 1 = ${(sv + 1) & 127}`;
+    else if (state.mode === "add") fp.textContent = `${sv} + ${yv} = ${(sv + yv) & 127}`;
+    else if (state.mode === "sub") fp.textContent = sv >= yv ? `${sv} − ${yv} = ${sv - yv}` : `${sv} − ${yv} (< 0)`;
+    else fp.textContent = `${sv ? `${sv} + ` : ""}${xv} × ${yv} = ${(sv + xv * yv) & 127}`;
 
     document.querySelectorAll("#modePills button").forEach((b) => {
       b.classList.toggle("active", b.dataset.mode === state.mode);
@@ -492,10 +549,15 @@
     if (basin) document.getElementById("basinText").textContent = basin;
   }
 
-  // Suma +2^startBit con cascada de acarreos (derecha -> izquierda)
   async function rippleAdd(startBit) {
-    const entryX = POS_S[startBit].x;
-    await rollPath([[314, 34], [380, 34], [380, 68], [560, 95], [entryX, 150], [entryX, 375]]);
+    const path = [[565, 32], [565, 78]];
+    if (startBit === 0 && state.mode === "count") {
+      path.push([470, 78], [470, POS_S[0].y]);
+    } else {
+      path.push([295, 78], [295, POS_Y[startBit].y], [470, POS_S[startBit].y]);
+    }
+    await rollPath(path);
+
     let i = startBit, flips = 0;
     while (i < 7) {
       if (state.S[i] === 0) {
@@ -503,25 +565,23 @@
         flips++;
         ping(640 - i * 35);
         render();
-        await rollPath([[POS_S[i].x, 375], [POS_S[i].x, 465], [650, 465], [650, 532], [380, 554]]);
+        await rollPath([[470, POS_S[i].y], [555, POS_S[i].y + 18], [555, 655], [320, 682]]);
         return flips;
       } else {
         state.S[i] = 0;
         flips++;
         ping(340 + i * 25);
         render();
-        const nextX = i + 1 < 7 ? POS_S[i + 1].x : 170;
-        await rollPath([[POS_S[i].x, 375], [nextX, 375]]);
+        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 655;
+        await rollPath([[470, POS_S[i].y], [470, nextY]]);
         i++;
       }
     }
     return flips;
   }
 
-  // Resta -2^startBit con cascada de préstamos (borrow: 0 -> 1 y pide a la izquierda)
   async function rippleSub(startBit) {
-    const entryX = POS_S[startBit].x;
-    await rollPath([[314, 34], [380, 34], [380, 68], [560, 95], [entryX, 150], [entryX, 375]]);
+    await rollPath([[565, 32], [565, 78], [295, 78], [295, POS_Y[startBit].y], [470, POS_S[startBit].y]]);
     let i = startBit, flips = 0;
     while (i < 7) {
       if (state.S[i] === 1) {
@@ -529,15 +589,15 @@
         flips++;
         ping(560 - i * 35);
         render();
-        await rollPath([[POS_S[i].x, 375], [POS_S[i].x, 465], [650, 465], [650, 532], [380, 554]]);
+        await rollPath([[470, POS_S[i].y], [555, POS_S[i].y + 18], [555, 655], [320, 682]]);
         return flips;
       } else {
         state.S[i] = 1;
         flips++;
         ping(290 + i * 25);
         render();
-        const nextX = i + 1 < 7 ? POS_S[i + 1].x : 170;
-        await rollPath([[POS_S[i].x, 375], [nextX, 375]]);
+        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 655;
+        await rollPath([[470, POS_S[i].y], [470, nextY]]);
         i++;
       }
     }
@@ -547,9 +607,9 @@
   async function decrementX() {
     let xVal = valOf(state.X);
     if (xVal === 0) return false;
-    await rollPath([[314, 34], [380, 34], [380, 68], [175, 95], [175, 150], [175, 235], [70, 285], [70, 532], [380, 554]]);
+    await rollPath([[565, 32], [565, 78], [115, 78], [115, POS_X[0].y], [115, POS_X[2].y], [115, 655], [320, 682]]);
     xVal -= 1;
-    state.X = [xVal & 1, (xVal >> 1) & 1, (xVal >> 2) & 1];
+    setBits(state.X, xVal);
     ping(310);
     render();
     return true;
@@ -559,13 +619,13 @@
     if (state.busy) return false;
     state.busy = true;
     state.balls += 1;
-    document.getElementById("basinText").textContent = "CANICA EN MOVIMIENTO…";
+    document.getElementById("basinText").textContent = "CANICA CAYENDO…";
 
     if (state.mode === "count") {
       const before = valOf(state.S);
       const flips = await rippleAdd(0);
       const after = valOf(state.S);
-      setNarr("CONTAR (+1)", `Acumulador S: ${before} → ${after}`, `La canica entró en <b>S0 (peso 1)</b> y volteó <b>${flips}</b> compuerta(s) por cascada de acarreo.`, `S = ${after} · LISTO`);
+      setNarr("CONTAR (+1)", `Acumulador S: ${before} → ${after}`, `La canica entró arriba en <b>S0 (peso 1)</b> y volteó <b>${flips}</b> compuerta(s) cayendo hacia abajo.`, `S = ${after} · LISTO`);
       state.busy = false;
       return true;
     }
@@ -574,7 +634,7 @@
       while (state.bitCursor < 4 && state.Y[state.bitCursor] === 0) state.bitCursor++;
       if (state.bitCursor >= 4) {
         state.bitCursor = 0;
-        setNarr("LISTO", `Operación terminada: S = ${valOf(state.S)}`, `Se procesaron todos los bits en 1 de <b>Y (${valOf(state.Y)})</b> sobre el acumulador S.`, `FIN · S = ${valOf(state.S)}`);
+        setNarr("LISTO", `Cálculo terminado: S = ${valOf(state.S)}`, `Se procesaron todos los bits en 1 de <b>Y (${valOf(state.Y)})</b> sobre el acumulador S.`, `FIN · S = ${valOf(state.S)}`);
         state.busy = false;
         return false;
       }
@@ -584,17 +644,17 @@
       if (state.mode === "add") {
         await rippleAdd(b);
         const after = valOf(state.S);
-        setNarr(`SUMAR · Bit Y${b}`, `Sumó +${w}: S pasó de ${before} → ${after}`, `Como <b>Y${b} = 1</b> (peso ${w}), la canica bajó directo a la compuerta <b>S${b}</b> y sumó <b>+${w}</b>.`, `S = ${after}`);
+        setNarr(`SUMAR · Bit Y${b}`, `Sumó +${w}: S pasó de ${before} → ${after}`, `La canica cruzó el puente desde <b>Y${b} (peso ${w})</b> directo hacia <b>S${b}</b> y propagó los acarreos hacia abajo.`, `S = ${after}`);
       } else {
         if (before < w) {
-          setNarr("TOPE EN 0", `No se puede restar ${w} a ${before} sin negativos`, `Sube el Acumulador S (o usa el preset «Restar 15 − 6») para ver la cascada de préstamos.`, `S = ${before}`);
+          setNarr("TOPE EN 0", `No se puede restar ${w} a ${before} sin negativos`, `Escribe un valor mayor en <b>S</b> (por ejemplo 40) para ver la cascada de préstamos.`, `S = ${before}`);
           state.bitCursor = 0;
           state.busy = false;
           return false;
         }
         await rippleSub(b);
         const after = valOf(state.S);
-        setNarr(`RESTAR · Bit Y${b}`, `Restó −${w}: S pasó de ${before} → ${after}`, `Como <b>Y${b} = 1</b> (peso ${w}), la canica restó <b>${w}</b> en <b>S${b}</b> pidiendo préstamo a la izquierda cuando encontró un 0.`, `S = ${after}`);
+        setNarr(`RESTAR · Bit Y${b}`, `Restó −${w}: S pasó de ${before} → ${after}`, `La canica cruzó desde <b>Y${b} (peso ${w})</b> hacia <b>S${b}</b> pidiendo préstamo hacia abajo cuando encontró un 0.`, `S = ${after}`);
       }
       state.busy = false;
       return state.bitCursor < 4;
@@ -604,7 +664,7 @@
       const xBefore = valOf(state.X);
       const yVal = valOf(state.Y);
       if (xBefore === 0) {
-        setNarr("FIN · Multiplicación completa", `Resultado final en S = ${valOf(state.S)}`, `El contador de vueltas <b>X llegó a 0</b>. La gravedad completó el producto en el Acumulador S.`, `FIN · S = ${valOf(state.S)}`);
+        setNarr("FIN · Multiplicación lista", `Resultado final en S = ${valOf(state.S)}`, `La columna <b>X llegó a 0</b>. La gravedad completó el producto en el Acumulador S.`, `FIN · S = ${valOf(state.S)}`);
         state.busy = false;
         return false;
       }
@@ -617,8 +677,8 @@
       const xAfter = valOf(state.X);
       setNarr(
         `MULTIPLICAR · Quedan X=${xAfter}`,
-        `Vuelta completada: X (${xBefore}→${xAfter}) y S += ${yVal} → ${afterS}`,
-        `Cada vuelta descuenta 1 al registro <b>X</b> y suelta canicas por los bits encendidos de <b>Y (${yVal})</b> hacia el Acumulador S (${beforeS} → <b>${afterS}</b>).`,
+        `Vuelta lista: X (${xBefore}→${xAfter}) y S += ${yVal} → ${afterS}`,
+        `La primera canica bajó por <b>X</b> descontando 1 vuelta; luego cada bit encendido de <b>Y (${yVal})</b> cruzó su puente hacia <b>S</b> (${beforeS} → <b>${afterS}</b>).`,
         xAfter === 0 ? `FIN · S = ${afterS}` : `Faltan ${xAfter} vueltas`
       );
       state.busy = false;
@@ -629,6 +689,11 @@
     return false;
   }
 
+  // Entradas arbitrarias sincronizadas
+  inX.addEventListener("input", () => { if (!state.busy) { setBits(state.X, inX.value); state.bitCursor = 0; render(); } });
+  inY.addEventListener("input", () => { if (!state.busy) { setBits(state.Y, inY.value); state.bitCursor = 0; render(); } });
+  inS.addEventListener("input", () => { if (!state.busy) { setBits(state.S, inS.value); state.bitCursor = 0; render(); } });
+
   document.getElementById("btnDropOne").addEventListener("click", () => { dropStep(); });
   document.getElementById("btnRunAuto").addEventListener("click", async () => {
     if (state.busy) return;
@@ -638,7 +703,7 @@
   });
   document.getElementById("btnZeroS").addEventListener("click", () => {
     if (state.busy) return;
-    state.S = [0, 0, 0, 0, 0, 0, 0];
+    setBits(state.S, 0);
     state.bitCursor = 0;
     ping(260);
     render();
@@ -659,20 +724,15 @@
       const p = btn.dataset.p;
       state.bitCursor = 0;
       if (p === "mul5x3") {
-        state.mode = "mul"; state.X = [1, 0, 1]; state.Y = [1, 1, 0, 0]; state.S = [0, 0, 0, 0, 0, 0, 0];
-        setNarr("Demo 5 × 3", "X = 5 (101₂), Y = 3 (0011₂)", "Pulsa <b>Ejecutar todo</b> para ver caer las canicas 5 vueltas sumando +3 hasta <b>15</b>.", "LISTO · 5 × 3");
-      } else if (p === "mul7x9") {
-        state.mode = "mul"; state.X = [1, 1, 1]; state.Y = [1, 0, 0, 1]; state.S = [0, 0, 0, 0, 0, 0, 0];
-        setNarr("Demo 7 × 9", "X = 7 (111₂), Y = 9 (1001₂)", "Multiplica 3 bits × 4 bits hasta obtener <b>63</b> (0111111₂) en el Acumulador S.", "LISTO · 7 × 9");
-      } else if (p === "add12") {
-        state.mode = "add"; state.Y = [0, 0, 1, 1]; state.S = [0, 0, 0, 0, 0, 0, 0];
-        setNarr("Sumar +12", "Y = 12 (1100₂)", "Las canicas bajarán solo por los bits encendidos Y2 (4) y Y3 (8).", "LISTO · +12");
-      } else if (p === "sub15_6") {
-        state.mode = "sub"; state.Y = [0, 1, 1, 0]; state.S = [1, 1, 1, 1, 0, 0, 0];
-        setNarr("Restar 15 − 6", "S = 15 (1111₂), Y = 6 (0110₂)", "Pulsa <b>Ejecutar todo</b> para restar −2 y −4 hasta dejar <b>9</b> (1001₂) en S.", "LISTO · 15 − 6");
+        state.mode = "mul"; setBits(state.X, 5); setBits(state.Y, 3); setBits(state.S, 0);
+      } else if (p === "mul7x15") {
+        state.mode = "mul"; setBits(state.X, 7); setBits(state.Y, 15); setBits(state.S, 0);
+      } else if (p === "add20_11") {
+        state.mode = "add"; setBits(state.Y, 11); setBits(state.S, 20);
+      } else if (p === "sub40_13") {
+        state.mode = "sub"; setBits(state.Y, 13); setBits(state.S, 40);
       } else {
-        state.mode = "count"; state.S = [0, 0, 0, 0, 0, 0, 0];
-        setNarr("Contar +1", "Contador gravitacional", "Cada canica suma +1 en S0 y empuja los acarreos hacia la izquierda.", "LISTO · CONTAR");
+        state.mode = "count"; setBits(state.S, 0);
       }
       render();
     });
