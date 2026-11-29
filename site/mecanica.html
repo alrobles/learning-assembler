@@ -156,6 +156,8 @@
     align-items: center;
   }
   .in-card.acc { border-color: var(--mint); }
+  .in-card.unused { opacity: 0.42; border-style: dashed; }
+  .in-card.active-op { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35); }
   .in-card label { font-size: 10.5px; color: var(--dim); text-transform: uppercase; font-weight: 700; }
   .in-card input {
     width: 74px;
@@ -446,18 +448,18 @@
       <section class="panel">
         <div class="eyebrow">Introduce tus números (o toca las compuertas)</div>
         <div class="inputs-grid">
-          <div class="in-card">
-            <label for="inX">Q (0–7)</label>
+          <div class="in-card" id="cardQ">
+            <label for="inX" id="lblQ">Q (0–7)</label>
             <input id="inX" type="number" min="0" max="7" value="5">
             <div class="bin" id="binX">101₂</div>
           </div>
-          <div class="in-card">
-            <label for="inY">M (0–15)</label>
+          <div class="in-card" id="cardM">
+            <label for="inY" id="lblM">M (0–15)</label>
             <input id="inY" type="number" min="0" max="15" value="3">
             <div class="bin" id="binY">0011₂</div>
           </div>
-          <div class="in-card acc">
-            <label for="inS">A (0–127)</label>
+          <div class="in-card acc" id="cardA">
+            <label for="inS" id="lblA">A (0–127)</label>
             <input id="inS" type="number" min="0" max="127" value="0">
             <div class="bin" id="binS">0000000₂</div>
           </div>
@@ -482,10 +484,10 @@
         </div>
 
         <div class="presets-row">
-          <button class="preset-btn" data-p="mul5x3">5 × 3</button>
-          <button class="preset-btn" data-p="mul7x15">7 × 15 (máx 105)</button>
-          <button class="preset-btn" data-p="add20_11">20 + 11</button>
-          <button class="preset-btn" data-p="sub40_13">40 − 13</button>
+          <button class="preset-btn" data-p="add3_7">3 + 7 (= 10)</button>
+          <button class="preset-btn" data-p="sub6_4">6 − 4 (= 2)</button>
+          <button class="preset-btn" data-p="mul5x3">5 × 3 (= 15)</button>
+          <button class="preset-btn" data-p="mul7x15">7 × 15 (= 105)</button>
           <button class="preset-btn" data-p="count">Contar +1</button>
         </div>
       </section>
@@ -743,11 +745,25 @@
       bb.appendChild(rowEl);
     }
 
+    // Resalta exactamente qué cajas participan en el modo actual
+    const cQ = document.getElementById("cardQ");
+    const cM = document.getElementById("cardM");
+    const cA = document.getElementById("cardA");
+    cQ.classList.toggle("unused", state.mode !== "mul");
+    cM.classList.toggle("unused", state.mode === "count");
+    cQ.classList.toggle("active-op", state.mode === "mul");
+    cM.classList.toggle("active-op", state.mode !== "count");
+    cA.classList.toggle("active-op", state.mode === "add" || state.mode === "sub" || state.mode === "count");
+
+    document.getElementById("lblQ").textContent = state.mode === "mul" ? "Q · 1.er núm (0–7)" : "Q (solo multiplicar)";
+    document.getElementById("lblM").textContent = state.mode === "sub" ? "M · restar (0–15)" : state.mode === "add" ? "M · sumar (0–15)" : state.mode === "mul" ? "M · 2.º núm (0–15)" : "M (no usado)";
+    document.getElementById("lblA").textContent = state.mode === "mul" ? "A · resultado (0–127)" : state.mode === "count" ? "A · contador (0–127)" : "A · inicial/res (0–127)";
+
     const fp = document.getElementById("formulaPreview");
-    if (state.mode === "count") fp.textContent = `${sv} + 1 = ${(sv + 1) & 127}`;
-    else if (state.mode === "add") fp.textContent = `${sv} + ${yv} = ${(sv + yv) & 127}`;
-    else if (state.mode === "sub") fp.textContent = sv >= yv ? `${sv} − ${yv} = ${sv - yv}` : `${sv} − ${yv} (< 0)`;
-    else fp.textContent = `${sv ? `${sv} + ` : ""}${xv} × ${yv} = ${(sv + xv * yv) & 127}`;
+    if (state.mode === "count") fp.textContent = `A(${sv}) + 1 = ${(sv + 1) & 127}`;
+    else if (state.mode === "add") fp.textContent = `A(${sv}) + M(${yv}) = ${(sv + yv) & 127}`;
+    else if (state.mode === "sub") fp.textContent = sv >= yv ? `A(${sv}) − M(${yv}) = ${sv - yv}` : `A(${sv}) < M(${yv}) (sube A)`;
+    else fp.textContent = `${sv ? `A(${sv}) + ` : ""}Q(${xv}) × M(${yv}) = ${(sv + xv * yv) & 127}`;
 
     document.querySelectorAll("#modePills button").forEach((b) => {
       b.classList.toggle("active", b.dataset.mode === state.mode);
@@ -905,12 +921,18 @@
     }
 
     if (state.mode === "add" || state.mode === "sub") {
-      if (state.bitCursor >= 4) {
-        state.bitCursor = 0;
-        setNarr("LISTO", `Cálculo terminado: A = ${valOf(state.S)}`, `Se probaron las 4 compuertas con agujero de <b>M (${valOf(state.Y)})</b> sobre el acumulador A.`, `FIN · A = ${valOf(state.S)}`);
+      // Al empezar (bitCursor === 0) en RESTAR, validar que A >= M antes de modificar bits
+      if (state.mode === "sub" && state.bitCursor === 0 && valOf(state.S) < valOf(state.Y)) {
+        setNarr(
+          "TOPE EN 0",
+          `A (${valOf(state.S)}) es menor que M (${valOf(state.Y)})`,
+          `En <b>RESTAR (A − M)</b>, escribe el número mayor en <b>A</b> y el que vas a restar en <b>M</b> (por ejemplo <b>A = 6</b> y <b>M = 4</b>).`,
+          `A < M · ajusta A`
+        );
         state.busy = false;
         return false;
       }
+
       const b = state.bitCursor++;
       const w = 1 << b;
       const before = valOf(state.S);
@@ -918,30 +940,34 @@
         await dropIntoHole(b);
         setNarr(
           `Compuerta M${b + 1} = 0 (Agujero)`,
-          `La pelota cayó por el agujero de M${b + 1}: no suma nada`,
-          `Como <b>M${b + 1} = 0</b>, la barrera dejó el <b>agujero abierto</b>. La pelota se escapó por ahí y no cruzó hacia <b>A${b + 1}</b> — ¡así funciona un <code>IF (bit == 1)</code> físico!`,
-          `M${b + 1}=0 → agujero`
+          `La pelota cayó por el agujero de M${b + 1}: no modifica A (${before})`,
+          `Como <b>M${b + 1} = 0</b>, la barrera dejó el <b>agujero abierto</b>. La pelota se escapó por ahí y no cruzó hacia <b>A${b + 1}</b>.`,
+          state.bitCursor >= 4 ? `FIN · A = ${before}` : `M${b + 1}=0 → agujero`
         );
-        state.busy = false;
-        return state.bitCursor < 4;
-      }
-      if (state.mode === "add") {
+      } else if (state.mode === "add") {
         await rippleAdd(b);
         const after = valOf(state.S);
-        setNarr(`SUMAR · Bit M${b + 1} = 1`, `Puente cerrado → sumó +${w}: A pasó de ${before} → ${after}`, `Como <b>M${b + 1} = 1</b>, la barrera tapó el agujero y guió la pelota directo al trinquete <b>A${b + 1}</b> sumando <b>+${w}</b>.`, `A = ${after}`);
+        setNarr(
+          `SUMAR · Bit M${b + 1} = 1`,
+          `Puente cerrado → sumó +${w}: A pasó de ${before} → ${after}`,
+          `Como <b>M${b + 1} = 1</b>, la barrera tapó el agujero y guió la pelota directo al trinquete <b>A${b + 1}</b> sumando <b>+${w}</b>.`,
+          state.bitCursor >= 4 ? `FIN · A = ${after}` : `A = ${after}`
+        );
       } else {
-        if (before < w) {
-          setNarr("TOPE EN 0", `No se puede restar ${w} a ${before} sin negativos`, `Escribe un valor mayor en <b>A</b> (por ejemplo 40) para ver la cascada de préstamos.`, `A = ${before}`);
-          state.bitCursor = 0;
-          state.busy = false;
-          return false;
-        }
         await rippleSub(b);
         const after = valOf(state.S);
-        setNarr(`RESTAR · Bit M${b + 1} = 1`, `Puente cerrado → restó −${w}: A pasó de ${before} → ${after}`, `Como <b>M${b + 1} = 1</b>, la barrera guió la pelota hacia <b>A${b + 1}</b> restando <b>${w}</b> y pidiendo préstamo hacia abajo cuando encontró un 0.`, `A = ${after}`);
+        setNarr(
+          `RESTAR · Bit M${b + 1} = 1`,
+          `Puente cerrado → restó −${w}: A pasó de ${before} → ${after}`,
+          `Como <b>M${b + 1} = 1</b>, la barrera guió la pelota hacia <b>A${b + 1}</b> restando <b>${w}</b> y pidiendo préstamo hacia abajo cuando encontró un 0.`,
+          state.bitCursor >= 4 ? `FIN · A = ${after}` : `A = ${after}`
+        );
       }
+
+      const hasMore = state.bitCursor < 4;
+      if (!hasMore) state.bitCursor = 0; // listo para el siguiente cálculo
       state.busy = false;
-      return state.bitCursor < 4;
+      return hasMore;
     }
 
     if (state.mode === "mul") {
@@ -1007,14 +1033,16 @@
       if (state.busy) return;
       const p = btn.dataset.p;
       state.bitCursor = 0;
-      if (p === "mul5x3") {
+      if (p === "add3_7") {
+        state.mode = "add"; setBits(state.S, 3); setBits(state.Y, 7);
+        setNarr("Listo: 3 + 7", "A = 3 (0000011₂) + M = 7 (0111₂)", "Pulsa <b>Ejecutar todo</b> o <b>Soltar 1 paso →</b> para ver cómo las pelotas suman 3 + 7 = <b>10</b> en A.", "LISTO · 3 + 7");
+      } else if (p === "sub6_4") {
+        state.mode = "sub"; setBits(state.S, 6); setBits(state.Y, 4);
+        setNarr("Listo: 6 − 4", "A = 6 (0000110₂) − M = 4 (0100₂)", "Pulsa <b>Ejecutar todo</b> para ver caer en los agujeros M1, M2, M4 y restar −4 en M3 hasta dejar <b>2</b> en A.", "LISTO · 6 − 4");
+      } else if (p === "mul5x3") {
         state.mode = "mul"; setBits(state.X, 5); setBits(state.Y, 3); setBits(state.S, 0);
       } else if (p === "mul7x15") {
         state.mode = "mul"; setBits(state.X, 7); setBits(state.Y, 15); setBits(state.S, 0);
-      } else if (p === "add20_11") {
-        state.mode = "add"; setBits(state.Y, 11); setBits(state.S, 20);
-      } else if (p === "sub40_13") {
-        state.mode = "sub"; setBits(state.Y, 13); setBits(state.S, 40);
       } else {
         state.mode = "count"; setBits(state.S, 0);
       }
