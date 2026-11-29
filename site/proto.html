@@ -281,14 +281,22 @@
 </header>
 
 <main class="proto-wrap">
-  <!-- Barra superior compacta: Programas + 3 controles mínimos (delta) -->
+  <!-- Barra superior compacta: Ejemplos sencillos + Tu cuenta arbitraria + 3 controles -->
   <div class="top-strip">
     <div class="top-strip-left">
       <div class="pills" id="presetPills"></div>
-      <label class="mono" style="font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px">
-        Edad (1–7):
-        <input class="age-input" id="ageInput" type="number" min="1" max="7" value="7">
-      </label>
+      <div style="display:inline-flex;align-items:center;gap:5px;padding-left:8px;border-left:1px solid var(--line)">
+        <span class="mono" style="font-size:11px;color:var(--mint);font-weight:700">Tu cuenta:</span>
+        <input class="age-input" id="customA" type="number" min="0" max="15" value="5" aria-label="Primer número">
+        <select id="customOp" aria-label="Operación" style="background:var(--code-bg);border:1px solid var(--mint);border-radius:6px;padding:4px 6px;color:var(--mint);font-family:var(--mono);font-size:13px;font-weight:800">
+          <option value="+">+</option>
+          <option value="-">−</option>
+          <option value="*" selected>×</option>
+          <option value="/">÷</option>
+        </select>
+        <input class="age-input" id="customB" type="number" min="0" max="15" value="4" aria-label="Segundo número">
+        <button class="pill-btn" id="btnCompile" style="border-color:var(--mint);color:var(--mint)">Compilar →</button>
+      </div>
     </div>
     <div class="top-strip-right">
       <span class="mono" style="font-size:12px;color:var(--dim)" id="stepLabel">Paso 0 · PC=0</span>
@@ -390,35 +398,46 @@
 </main>
 
 <script type="module">
-  import { ProtoCPU, PRESETS, buildAgeProgram, decodeByte, fmtByte, checkParity } from "./js/proto_emu.js";
+  import { ProtoCPU, PRESETS, compileCustomOp, decodeByte, fmtByte, checkParity } from "./js/proto_emu.js";
   import { highlightCode } from "./js/highlight.js";
   import { initThemeToggle } from "./js/theme.js";
 
   initThemeToggle("btnTheme");
 
-  let currentPreset = "mul3x2";
+  let currentPreset = "add3_7";
+  let activeProg = PRESETS.add3_7;
   let activeLayer = "asm";
   let playing = false;
   let busy = false;
   let playTimer = null;
 
-  const cpu = new ProtoCPU(PRESETS.mul3x2.bytes);
+  const cpu = new ProtoCPU(PRESETS.add3_7.bytes);
   // Estado físico espejo del ábaco (para verificar paridad real bit-a-bit)
   const abacus = { Q: 0, M: 0, A: 0, CF: 0, get ZF() { return this.Q === 0 ? 1 : 0; } };
 
-  function loadPreset(key) {
+  function loadProgram(progObj, presetKey = null) {
     stopPlay();
-    currentPreset = key;
-    const p = PRESETS[key];
-    const bytes = key === "age" ? buildAgeProgram(document.getElementById("ageInput").value) : p.bytes;
-    const init = p.initA ? { A: p.initA } : {};
-    cpu.load(bytes, init);
+    currentPreset = presetKey;
+    activeProg = progObj;
+    const init = progObj.initA ? { A: progObj.initA } : {};
+    cpu.load(progObj.bytes, init);
     abacus.Q = cpu.Q;
     abacus.M = cpu.M;
     abacus.A = cpu.A;
     abacus.CF = cpu.CF;
     document.getElementById("abacusAction").textContent = "listo · pulsa «Paso →»";
     render();
+  }
+
+  function loadPreset(key) {
+    loadProgram(PRESETS[key], key);
+  }
+
+  function loadCustom() {
+    const a = document.getElementById("customA").value;
+    const op = document.getElementById("customOp").value;
+    const b = document.getElementById("customB").value;
+    loadProgram(compileCustomOp(a, op, b), null);
   }
 
   function renderPresets() {
@@ -481,7 +500,7 @@
 
   function render() {
     renderPresets();
-    const p = PRESETS[currentPreset];
+    const p = activeProg;
     document.getElementById("progDesc").textContent = p.title;
     document.getElementById("stepLabel").textContent = `Paso ${cpu.steps} · PC=${cpu.pc.toString(16).toUpperCase()}`;
     document.getElementById("btnStep").disabled = cpu.halted || busy;
@@ -584,15 +603,9 @@
       const hex = [...cpu.mem].map((b, i) => (i === cpu.pc ? `[${fmtByte(b)}]` : fmtByte(b))).join(" ");
       codeEl.textContent = `RAM (16 bytes):\n${hex}\n\nPC = 0x${cpu.pc.toString(16).toUpperCase()}  |  1 byte = [opcode 4b | operando 4b]`;
     } else if (activeLayer === "c") {
-      const src = currentPreset === "age"
-        ? `int Q = ${document.getElementById("ageInput").value}, M = 1, A = 0;\nwhile (Q != 0) { A += M; Q--; }`
-        : p.cCode;
-      codeEl.innerHTML = highlightCode(src, "c");
+      codeEl.innerHTML = highlightCode(p.cCode, "c");
     } else {
-      const src = currentPreset === "age"
-        ? `A = 0\nfor i in range(${document.getElementById("ageInput").value}):\n    A += 1`
-        : p.pyCode;
-      codeEl.innerHTML = highlightCode(src, "python");
+      codeEl.innerHTML = highlightCode(p.pyCode, "python");
     }
   }
 
@@ -645,13 +658,15 @@
   document.getElementById("btnStep").addEventListener("click", () => { stopPlay(); doStep(); });
   document.getElementById("btnPlay").addEventListener("click", () => {
     if (playing) { stopPlay(); return; }
-    if (cpu.halted) loadPreset(currentPreset);
+    if (cpu.halted) loadProgram(activeProg, currentPreset);
     playing = true;
     document.getElementById("btnPlay").textContent = "⏸ Pausar";
     playLoop();
   });
-  document.getElementById("btnReset").addEventListener("click", () => loadPreset(currentPreset));
-  document.getElementById("ageInput").addEventListener("input", () => loadPreset("age"));
+  document.getElementById("btnReset").addEventListener("click", () => loadProgram(activeProg, currentPreset));
+  document.getElementById("btnCompile").addEventListener("click", loadCustom);
+  document.getElementById("customA").addEventListener("keydown", (e) => { if (e.key === "Enter") loadCustom(); });
+  document.getElementById("customB").addEventListener("keydown", (e) => { if (e.key === "Enter") loadCustom(); });
 
   document.getElementById("layerTabs").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-layer]");
@@ -661,7 +676,7 @@
     render();
   });
 
-  loadPreset("mul3x2");
+  loadPreset("add3_7");
 </script>
 </body>
 </html>

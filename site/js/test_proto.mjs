@@ -2,7 +2,7 @@
  * Los 4 tests obligatorios de paridad clean-room definidos por reumanlab-delta.
  */
 import assert from "node:assert/strict";
-import { ProtoCPU, PRESETS, checkParity } from "./proto_emu.js";
+import { ProtoCPU, PRESETS, compileCustomOp, checkParity } from "./proto_emu.js";
 
 // Modelo bit-a-bit independiente del Ábaco físico (trinquetes + acarreos)
 class AbacusModel {
@@ -99,4 +99,16 @@ const t4 = runWithParity(PRESETS.div14_3.bytes);
 assert.equal(t4.Q, 4);
 assert.equal(t4.A, 2);
 
-console.log("[ProtoCPU Gravedad-8] OK: 4/4 pruebas de paridad clean-room verificadas paso a paso.");
+// Tests adicionales: presets sencillos + compilador de inputs arbitrarios
+assert.equal(runWithParity(PRESETS.count3.bytes).A, 3);
+assert.equal(runWithParity(PRESETS.add3_7.bytes).A, 10);
+assert.equal(runWithParity(PRESETS.sub10_4.bytes).A, 6);
+assert.equal(runWithParity(compileCustomOp(9, "+", 6).bytes).A, 15);
+assert.equal(runWithParity(compileCustomOp(12, "-", 5).bytes).A, 7);
+assert.equal(runWithParity(compileCustomOp(6, "*", 7).bytes).A, 42);
+assert.equal(runWithParity(compileCustomOp(0, "*", 9).bytes).A, 0);
+const td = runWithParity(compileCustomOp(15, "/", 4).bytes);
+assert.equal(td.Q, 3);
+assert.equal(td.A, 3);
+
+console.log("[ProtoCPU Gravedad-8] OK: 12 pruebas de paridad y compilación arbitraria verificadas.");

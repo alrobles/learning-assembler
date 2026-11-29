@@ -50,11 +50,85 @@ export function decodeByte(byte) {
 
 export function buildAgeProgram(age) {
   const n = Math.max(1, Math.min(7, Math.floor(Number(age) || 7)));
-  // LOAD Q, n; LOAD M, 1; CLR A; L(3): ADD; DEC Q; JNZ 3; HALT
   return [0x00 | n, 0x11, 0x20, 0x30, 0x50, 0x83, 0xf0];
 }
 
+/**
+ * Compila una operación arbitraria (a op b) a código máquina real Gravedad-8 (1 byte/inst).
+ */
+export function compileCustomOp(aRaw, op, bRaw) {
+  if (op === "+") {
+    const a = Math.max(0, Math.min(15, Math.floor(Number(aRaw) || 0)));
+    const b = Math.max(0, Math.min(15, Math.floor(Number(bRaw) || 0)));
+    return {
+      title: `Tu suma: ${a} + ${b} = ${a + b} (6 bytes)`,
+      bytes: [0x10 | a, 0x20, 0x30, 0x10 | b, 0x30, 0xf0],
+      cCode: `int M = ${a}, A = 0;\nA += M;  // A = ${a}\nM = ${b};\nA += M;  // A = ${a + b}`,
+      pyCode: `A = 0\nA += ${a}\nA += ${b}\nprint(A)  # ${a + b}`,
+    };
+  }
+  if (op === "-") {
+    const a = Math.max(0, Math.min(15, Math.floor(Number(aRaw) || 0)));
+    const b = Math.max(0, Math.min(15, Math.floor(Number(bRaw) || 0)));
+    const res = a >= b ? a - b : (a - b + 128) & 127;
+    return {
+      title: `Tu resta: ${a} − ${b} = ${a >= b ? res : `${res} (CF=1)`} (6 bytes)`,
+      bytes: [0x10 | a, 0x20, 0x30, 0x10 | b, 0x40, 0xf0],
+      cCode: `int M = ${a}, A = 0;\nA += M;  // A = ${a}\nM = ${b};\nA -= M;  // A = ${res}${a < b ? " (préstamo CF=1)" : ""}`,
+      pyCode: `A = ${a} - ${b}\nprint(A)  # ${a - b}`,
+    };
+  }
+  if (op === "*") {
+    const q = Math.max(0, Math.min(7, Math.floor(Number(aRaw) || 0)));
+    const m = Math.max(0, Math.min(15, Math.floor(Number(bRaw) || 0)));
+    // 0: LOAD Q,q | 1: LOAD M,m | 2: CLR A | 3: JZ 7 | 4: ADD | 5: DEC Q | 6: JNZ 4 | 7: HALT
+    return {
+      title: `Tu multiplicación: ${q} × ${m} = ${q * m} (8 bytes)`,
+      bytes: [0x00 | q, 0x10 | m, 0x20, 0x97, 0x30, 0x50, 0x84, 0xf0],
+      cCode: `int Q = ${q}, M = ${m}, A = 0;\nwhile (Q != 0) {\n    A += M;\n    Q--;\n} // A = ${q * m}`,
+      pyCode: `Q, M, A = ${q}, ${m}, 0\nwhile Q != 0:\n    A += M\n    Q -= 1\nprint(A)  # ${q * m}`,
+    };
+  }
+  // División: a ∈ 0..15, b ∈ 1..15 (si b=0 se fuerza a 1 para evitar bucle infinito)
+  const a = Math.max(0, Math.min(15, Math.floor(Number(aRaw) || 0)));
+  let b = Math.max(1, Math.min(15, Math.floor(Number(bRaw) || 1)));
+  // Evitar desbordamiento de Q (3 bits -> máx cociente 7)
+  if (Math.floor(a / b) > 7) b = Math.ceil(a / 7) || 1;
+  const q = Math.floor(a / b);
+  const r = a % b;
+  return {
+    title: `Tu división: ${a} ÷ ${b} → Q=${q}, res A=${r} (11 bytes)`,
+    bytes: [0x00, 0x10 | a, 0x20, 0x30, 0x10 | b, 0x40, 0xa9, 0x51, 0x85, 0x30, 0xf0],
+    cCode: `int Q = 0, A = ${a}, M = ${b};\nwhile (1) {\n    A -= M;\n    if (CF) break;\n    Q++;\n}\nA += M; // Q=${q}, residuo A=${r}`,
+    pyCode: `Q, A, M = 0, ${a}, ${b}\nwhile A >= M:\n    A -= M\n    Q += 1\nprint(Q, A)  # ${q}, ${r}`,
+  };
+}
+
 export const PRESETS = {
+  count3: {
+    id: "count3",
+    label: "Contar +3",
+    title: "Programa más simple: 3 pelotas seguidas (+1, +1, +1)",
+    bytes: [0x20, 0x60, 0x60, 0x60, 0xf0],
+    cCode: "int A = 0;\nA++;\nA++;\nA++; // A == 3",
+    pyCode: "A = 0\nA += 1\nA += 1\nA += 1\nprint(A)  # 3",
+  },
+  add3_7: {
+    id: "add3_7",
+    label: "3 + 7",
+    title: "Sumar 3 + 7 = 10 sin bucles (6 bytes)",
+    bytes: [0x13, 0x20, 0x30, 0x17, 0x30, 0xf0],
+    cCode: "int M = 3, A = 0;\nA += M;  // A = 3\nM = 7;\nA += M;  // A = 10",
+    pyCode: "A = 0\nA += 3\nA += 7\nprint(A)  # 10",
+  },
+  sub10_4: {
+    id: "sub10_4",
+    label: "10 − 4",
+    title: "Restar 10 − 4 = 6 (6 bytes)",
+    bytes: [0x1a, 0x20, 0x30, 0x14, 0x40, 0xf0],
+    cCode: "int M = 10, A = 0;\nA += M;  // A = 10\nM = 4;\nA -= M;  // A = 6",
+    pyCode: "A = 10 - 4\nprint(A)  # 6",
+  },
   mul3x2: {
     id: "mul3x2",
     label: "3 × 2",
@@ -75,20 +149,10 @@ export const PRESETS = {
     id: "cf127",
     label: "127 + 1 (CF)",
     title: "Desbordamiento de 7 bits: 127 + 1 → A = 0, CF = 1",
-    // Carga A = 120 (7*15 + 15) no: 15*7 = 105, más rápido: iniciar A=127 con initA o sumar 15×8
-    // Usamos initA: 127 y programa corto: INC A; HALT (60 F0) para demostración instantánea
     initA: 127,
     bytes: [0x60, 0xf0],
     cCode: "uint7_t A = 127; // 1111111 en binario\nA = A + 1;       // da la vuelta a 0 y enciende CF=1",
     pyCode: "A = 127\nA_next = (A + 1) & 0x7F  # 0\nCF = 1 if A + 1 > 127 else 0  # 1",
-  },
-  age: {
-    id: "age",
-    label: "Tu edad",
-    title: "Cuenta tu edad (1–7) con un bucle de canicas",
-    bytes: buildAgeProgram(7),
-    cCode: "int Q = 7, M = 1, A = 0;\nfor (int i = 0; i < 7; i++) {\n    A += 1;\n}",
-    pyCode: "A = 0\nfor i in range(7):\n    A += 1\nprint(A)  # 7",
   },
 };
 
