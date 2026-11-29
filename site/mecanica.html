@@ -370,7 +370,7 @@
   <div class="mec-layout">
     <!-- Tablero vertical de 3 columnas (flujo natural de gravedad hacia abajo) -->
     <div class="chassis">
-      <svg id="mecSvg" viewBox="0 0 640 720" aria-label="Tablero mecánico vertical de 3 columnas">
+      <svg id="mecSvg" viewBox="0 0 640 820" aria-label="Tablero mecánico vertical con árbol repartidor de 3 trinquetes">
         <defs>
           <radialGradient id="sphereGrad" cx="32%" cy="28%" r="68%">
             <stop offset="0%" stop-color="#ffffff"/>
@@ -384,59 +384,72 @@
         </defs>
 
         <!-- Fondo técnico -->
-        <rect x="0" y="0" width="640" height="720" rx="10" fill="#071115"/>
-        <rect x="0" y="0" width="640" height="720" rx="10" fill="url(#pcbDots)"/>
+        <rect x="0" y="0" width="640" height="820" rx="10" fill="#071115"/>
+        <rect x="0" y="0" width="640" height="820" rx="10" fill="url(#pcbDots)"/>
 
         <text x="24" y="32" style="font-family:var(--display);font-size:18px;font-weight:800;fill:#eaf4f4;letter-spacing:-0.02em">ÁBACO DE GRAVEDAD · 3×4</text>
-        <text x="24" y="49" class="plate-sub">Gravedad ↓ · Toca cualquier compuerta o escribe números a la derecha</text>
+        <text x="24" y="49" class="plate-sub">Gravedad ↓ · Árbol repartidor (3 trinquetes) → Q / M / A</text>
 
         <!-- Tolva superior -->
         <rect x="330" y="16" width="286" height="32" rx="8" fill="#0f2127" stroke="#284752" stroke-width="1.5"/>
         <g id="hopperBalls"></g>
 
         <!-- Riel distribuidor superior -->
-        <path class="rail-outer" d="M 565 48 L 565 78 L 115 78"/>
-        <path class="rail-inner" d="M 565 48 L 565 78 L 115 78"/>
-        <path class="rail-guide" d="M 565 48 L 565 78 L 115 78"/>
+        <path class="rail-outer" d="M 565 48 L 565 74 L 115 74"/>
+        <path class="rail-inner" d="M 565 48 L 565 74 L 115 74"/>
+        <path class="rail-guide" d="M 565 48 L 565 74 L 115 74"/>
 
-        <!-- Columna 1: X (izquierda) -->
-        <path class="rail-outer" d="M 115 78 L 115 655 L 320 682"/>
-        <path class="rail-inner" d="M 115 78 L 115 655 L 320 682"/>
+        <!-- ZONA ÁRBOL REPARTIDOR (Multiplexor 1 -> 4 arriba de M1..M4) -->
+        <rect class="zone-plate" x="196" y="84" width="198" height="122" rx="10"/>
+        <text x="206" y="100" class="plate-title">ÁRBOL REPARTIDOR (1→4)</text>
 
-        <!-- Columna 2: Y (centro) -->
-        <path class="rail-outer" d="M 295 78 L 295 450"/>
-        <path class="rail-inner" d="M 295 78 L 295 450"/>
+        <!-- Canales del árbol repartidor: entrada -> D0 -> DL/DR -> M1..M4 -->
+        <path class="rail-outer" d="M 295 74 L 295 116 L 242 162 M 295 116 L 348 162 M 242 162 L 220 202 L 295 230 M 242 162 L 265 202 L 295 230 M 348 162 L 325 202 L 295 230 M 348 162 L 370 202 L 295 230"/>
+        <path class="rail-inner" d="M 295 74 L 295 116 L 242 162 M 295 116 L 348 162 M 242 162 L 220 202 L 295 230 M 242 162 L 265 202 L 295 230 M 348 162 L 325 202 L 295 230 M 348 162 L 370 202 L 295 230"/>
+        <text x="204" y="198" class="plate-sub">M1</text>
+        <text x="268" y="198" class="plate-sub">M3</text>
+        <text x="312" y="198" class="plate-sub">M2</text>
+        <text x="372" y="198" class="plate-sub">M4</text>
 
-        <!-- Puentes horizontales Y -> S (peso 1, 2, 4, 8) -->
-        <path class="rail-outer" d="M 295 190 L 470 190 M 295 264 L 470 264 M 295 338 L 470 338 M 295 412 L 470 412"/>
-        <path class="rail-inner" d="M 295 190 L 470 190 M 295 264 L 470 264 M 295 338 L 470 338 M 295 412 L 470 412"/>
+        <!-- Columna 1: Q (izquierda) -->
+        <path class="rail-outer" d="M 115 74 L 115 755 L 320 782"/>
+        <path class="rail-inner" d="M 115 74 L 115 755 L 320 782"/>
 
-        <!-- Columna 3: Acumulador S (derecha, 7 bits de arriba hacia abajo) -->
-        <path class="rail-outer" d="M 470 78 L 470 655 L 320 682"/>
-        <path class="rail-inner" d="M 470 78 L 470 655 L 320 682"/>
-        <path class="rail-guide" d="M 470 190 L 470 645"/>
+        <!-- Columna 2: M (centro) -->
+        <path class="rail-outer" d="M 295 224 L 295 550"/>
+        <path class="rail-inner" d="M 295 224 L 295 550"/>
+
+        <!-- Puentes horizontales M -> A (peso 1, 2, 4, 8) -->
+        <path class="rail-outer" d="M 295 290 L 470 290 M 295 364 L 470 364 M 295 438 L 470 438 M 295 512 L 470 512"/>
+        <path class="rail-inner" d="M 295 290 L 470 290 M 295 364 L 470 364 M 295 438 L 470 438 M 295 512 L 470 512"/>
+
+        <!-- Columna 3: Acumulador A (derecha, 7 bits de arriba hacia abajo) -->
+        <path class="rail-outer" d="M 470 74 L 470 755 L 320 782"/>
+        <path class="rail-inner" d="M 470 74 L 470 755 L 320 782"/>
+        <path class="rail-guide" d="M 470 290 L 470 745"/>
 
         <!-- Marcos de las 3 columnas -->
-        <rect class="zone-plate" x="34" y="128" width="162" height="260" rx="10"/>
-        <text x="46" y="146" class="plate-title">COL 1 · Q1–Q3</text>
-        <text x="46" y="378" class="plate-sub">Multiplicador (3 bits)</text>
+        <rect class="zone-plate" x="34" y="228" width="162" height="260" rx="10"/>
+        <text x="46" y="246" class="plate-title">COL 1 · Q1–Q3</text>
+        <text x="46" y="478" class="plate-sub">Multiplicador (3 bits)</text>
 
-        <rect class="zone-plate" x="214" y="128" width="162" height="334" rx="10"/>
-        <text x="226" y="146" class="plate-title">COL 2 · M1–M4</text>
-        <text x="226" y="452" class="plate-sub">Memoria: 0=agujero · 1=→</text>
+        <rect class="zone-plate" x="214" y="228" width="162" height="334" rx="10"/>
+        <text x="226" y="246" class="plate-title">COL 2 · M1–M4</text>
+        <text x="226" y="552" class="plate-sub">Memoria: 0=agujero · 1=→</text>
 
-        <rect class="zone-plate" x="392" y="128" width="214" height="534" rx="10"/>
-        <text x="404" y="146" class="plate-title">COL 3 · A1–A7</text>
-        <text x="404" y="652" class="plate-sub">Acumulador ↓ (0–127)</text>
+        <rect class="zone-plate" x="392" y="228" width="214" height="534" rx="10"/>
+        <text x="404" y="246" class="plate-title">COL 3 · A1–A7</text>
+        <text x="404" y="752" class="plate-sub">Acumulador ↓ (0–127)</text>
 
         <!-- Capas dinámicas de compuertas -->
+        <g id="layerDist"></g>
         <g id="layerX"></g>
         <g id="layerY"></g>
         <g id="layerS"></g>
 
         <!-- Colector inferior -->
-        <rect x="210" y="666" width="220" height="38" rx="9" fill="#0f2127" stroke="#2dd4bf" stroke-width="1.5"/>
-        <text id="basinText" x="320" y="690" text-anchor="middle" class="plate-title">COLECTOR · LISTO</text>
+        <rect x="210" y="766" width="220" height="38" rx="9" fill="#0f2127" stroke="#2dd4bf" stroke-width="1.5"/>
+        <text id="basinText" x="320" y="790" text-anchor="middle" class="plate-title">COLECTOR · LISTO</text>
 
         <!-- Canica metálica animada -->
         <circle id="marble" cx="565" cy="32" r="10.5" fill="url(#sphereGrad)" stroke="#fef3c7" stroke-width="1" opacity="0"/>
@@ -570,18 +583,24 @@
 
   const state = {
     mode: "mul",
-    X: [1, 0, 1],                  // 5
-    Y: [1, 1, 0, 0],               // 3
-    S: [0, 0, 0, 0, 0, 0, 0],      // 0
+    X: [1, 0, 1],                  // Q = 5
+    Y: [1, 1, 0, 0],               // M = 3
+    S: [0, 0, 0, 0, 0, 0, 0],      // A = 0
+    dist: { d0: 0, dl: 0, dr: 0 }, // Árbol repartidor de 3 trinquetes (1->4)
     balls: 0,
     busy: false,
     bitCursor: 0,
   };
 
-  // Posiciones verticales (Q1..Q3, M1..M4, A1..A7: el acarreo cae por gravedad ↓)
-  const POS_X = [0, 1, 2].map((i) => ({ x: 115, y: 190 + i * 74, weight: 1 << i, name: `Q${i + 1}` }));
-  const POS_Y = [0, 1, 2, 3].map((i) => ({ x: 295, y: 190 + i * 74, weight: 1 << i, name: `M${i + 1}` }));
-  const POS_S = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 470, y: 190 + i * 74, weight: 1 << i, name: `A${i + 1}` }));
+  // Posiciones verticales desplazadas +100px para dar espacio al árbol repartidor
+  const POS_DIST = {
+    d0: { x: 295, y: 118, name: "D0" },
+    dl: { x: 242, y: 162, name: "DL" },
+    dr: { x: 348, y: 162, name: "DR" },
+  };
+  const POS_X = [0, 1, 2].map((i) => ({ x: 115, y: 290 + i * 74, weight: 1 << i, name: `Q${i + 1}` }));
+  const POS_Y = [0, 1, 2, 3].map((i) => ({ x: 295, y: 290 + i * 74, weight: 1 << i, name: `M${i + 1}` }));
+  const POS_S = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 470, y: 290 + i * 74, weight: 1 << i, name: `A${i + 1}` }));
 
   let audioCtx = null;
   function ping(freq = 480) {
@@ -656,6 +675,24 @@
     parent.appendChild(g);
   }
 
+  // Mini-trinquete del árbol repartidor (D0, DL, DR)
+  function drawDistRatchet(parent, x, y, bit, name) {
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("transform", `translate(${x}, ${y})`);
+    const rot = bit === 1 ? 30 : -30;
+    const color = bit === 1 ? "#f59e0b" : "#38bdf8";
+    g.innerHTML = `
+      <circle r="15" fill="#0d1e24" stroke="${color}" stroke-width="1.5"/>
+      <g class="gate-vane" style="transform:rotate(${rot}deg)">
+        <path d="M -11 -3 L 11 -3 L 11 3 L 3 3 L 3 11 L -3 11 L -3 3 L -11 3 Z"
+              fill="${color}" fill-opacity="0.35" stroke="${color}" stroke-width="1.4"/>
+        <circle r="2.2" fill="#fde68a"/>
+      </g>
+      <text x="19" y="3" style="font-family:var(--mono);font-size:9px;fill:#8fb0b6;font-weight:700">${name}</text>
+    `;
+    parent.appendChild(g);
+  }
+
   const inX = document.getElementById("inX");
   const inY = document.getElementById("inY");
   const inS = document.getElementById("inS");
@@ -672,10 +709,15 @@
       hopper.appendChild(c);
     }
 
+    const lD = document.getElementById("layerDist");
     const lX = document.getElementById("layerX");
     const lY = document.getElementById("layerY");
     const lS = document.getElementById("layerS");
-    lX.innerHTML = ""; lY.innerHTML = ""; lS.innerHTML = "";
+    lD.innerHTML = ""; lX.innerHTML = ""; lY.innerHTML = ""; lS.innerHTML = "";
+
+    drawDistRatchet(lD, POS_DIST.d0.x, POS_DIST.d0.y, state.dist.d0, "D0");
+    drawDistRatchet(lD, POS_DIST.dl.x, POS_DIST.dl.y, state.dist.dl, "DL");
+    drawDistRatchet(lD, POS_DIST.dr.x, POS_DIST.dr.y, state.dist.dr, "DR");
 
     POS_X.forEach((p, i) => drawRatchetGate(lX, p.x, p.y, state.X[i], p.name, p.weight, () => {
       if (state.busy) return;
@@ -802,14 +844,49 @@
     if (basin) document.getElementById("basinText").textContent = basin;
   }
 
-  async function rippleAdd(startBit) {
-    const path = [[565, 32], [565, 78]];
-    if (startBit === 0 && state.mode === "count") {
-      path.push([470, 78], [470, POS_S[0].y]);
+  // Enruta físicamente una pelota por el Árbol Repartidor (D0 -> DL/DR) hacia M1..M4
+  // D0=0,DL=0 -> M1 (0); D0=1,DR=0 -> M2 (1); D0=0,DL=1 -> M3 (2); D0=1,DR=1 -> M4 (3)
+  async function routeThroughTree() {
+    // 1) Llega a la raíz D0
+    await rollPath([[565, 32], [565, 74], [295, 74], [295, POS_DIST.d0.y]]);
+    const goRight = state.dist.d0 === 1;
+    state.dist.d0 ^= 1;
+    ping(goRight ? 540 : 490);
+    render();
+
+    let targetBit = 0;
+    if (!goRight) {
+      // Rama izquierda -> DL
+      await rollPath([[295, POS_DIST.d0.y], [POS_DIST.dl.x, POS_DIST.dl.y]]);
+      const subRight = state.dist.dl === 1;
+      state.dist.dl ^= 1;
+      ping(subRight ? 520 : 460);
+      render();
+      targetBit = subRight ? 2 : 0; // M3 o M1
+      const exitX = subRight ? 265 : 220;
+      await rollPath([[POS_DIST.dl.x, POS_DIST.dl.y], [exitX, 202], [295, 230], [295, POS_Y[targetBit].y]]);
     } else {
-      path.push([295, 78], [295, POS_Y[startBit].y], [470, POS_S[startBit].y]);
+      // Rama derecha -> DR
+      await rollPath([[295, POS_DIST.d0.y], [POS_DIST.dr.x, POS_DIST.dr.y]]);
+      const subRight = state.dist.dr === 1;
+      state.dist.dr ^= 1;
+      ping(subRight ? 520 : 460);
+      render();
+      targetBit = subRight ? 3 : 1; // M4 o M2
+      const exitX = subRight ? 370 : 325;
+      await rollPath([[POS_DIST.dr.x, POS_DIST.dr.y], [exitX, 202], [295, 230], [295, POS_Y[targetBit].y]]);
     }
-    await rollPath(path);
+    return targetBit;
+  }
+
+  async function rippleAdd(startBit, alreadyAtM = false) {
+    if (alreadyAtM) {
+      await rollPath([[295, POS_Y[startBit].y], [470, POS_S[startBit].y]]);
+    } else if (startBit === 0 && state.mode === "count") {
+      await rollPath([[565, 32], [565, 74], [470, 74], [470, POS_S[0].y]]);
+    } else {
+      await rollPath([[565, 32], [565, 74], [295, 74], [295, POS_Y[startBit].y], [470, POS_S[startBit].y]]);
+    }
 
     let i = startBit, flips = 0;
     while (i < 7) {
@@ -818,14 +895,14 @@
         flips++;
         ping(640 - i * 35);
         render();
-        await rollPath([[470, POS_S[i].y], [555, POS_S[i].y + 18], [555, 655], [320, 682]]);
+        await rollPath([[470, POS_S[i].y], [555, POS_S[i].y + 18], [555, 755], [320, 782]]);
         return flips;
       } else {
         state.S[i] = 0;
         flips++;
         ping(340 + i * 25);
         render();
-        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 655;
+        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 755;
         await rollPath([[470, POS_S[i].y], [470, nextY]]);
         i++;
       }
@@ -833,8 +910,12 @@
     return flips;
   }
 
-  async function rippleSub(startBit) {
-    await rollPath([[565, 32], [565, 78], [295, 78], [295, POS_Y[startBit].y], [470, POS_S[startBit].y]]);
+  async function rippleSub(startBit, alreadyAtM = false) {
+    if (alreadyAtM) {
+      await rollPath([[295, POS_Y[startBit].y], [470, POS_S[startBit].y]]);
+    } else {
+      await rollPath([[565, 32], [565, 74], [295, 74], [295, POS_Y[startBit].y], [470, POS_S[startBit].y]]);
+    }
     let i = startBit, flips = 0;
     while (i < 7) {
       if (state.S[i] === 1) {
@@ -842,14 +923,14 @@
         flips++;
         ping(560 - i * 35);
         render();
-        await rollPath([[470, POS_S[i].y], [555, POS_S[i].y + 18], [555, 655], [320, 682]]);
+        await rollPath([[470, POS_S[i].y], [555, POS_S[i].y + 18], [555, 755], [320, 782]]);
         return flips;
       } else {
         state.S[i] = 1;
         flips++;
         ping(290 + i * 25);
         render();
-        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 655;
+        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 755;
         await rollPath([[470, POS_S[i].y], [470, nextY]]);
         i++;
       }
@@ -857,10 +938,14 @@
     return flips;
   }
 
-  // Anima la pelota cayendo dentro del agujero de Y[bit] cuando ese bit vale 0
-  async function dropIntoHole(bit) {
+  // Anima la pelota cayendo dentro del agujero de M[bit] cuando ese bit vale 0
+  async function dropIntoHole(bit, alreadyAtM = false) {
     const p = POS_Y[bit];
-    await rollPath([[565, 32], [565, 78], [295, 78], [295, p.y], [p.x - 22, p.y + 8]]);
+    if (alreadyAtM) {
+      await rollPath([[295, p.y], [p.x - 22, p.y + 8]]);
+    } else {
+      await rollPath([[565, 32], [565, 74], [295, 74], [295, p.y], [p.x - 22, p.y + 8]]);
+    }
     const m = document.getElementById("marble");
     m.setAttribute("cx", p.x - 22);
     m.setAttribute("cy", p.y + 8);
@@ -879,25 +964,23 @@
     });
   }
 
-  // Resta 1 en X volteando cada trinquete EN EL INSTANTE DEL IMPACTO (préstamo real ↓)
+  // Resta 1 en Q volteando cada trinquete EN EL INSTANTE DEL IMPACTO (préstamo real ↓)
   async function decrementX() {
     if (valOf(state.X) === 0) return false;
-    await rollPath([[565, 32], [565, 78], [115, 78], [115, POS_X[0].y]]);
+    await rollPath([[565, 32], [565, 74], [115, 74], [115, POS_X[0].y]]);
     let i = 0;
     while (i < 3) {
       if (state.X[i] === 1) {
-        // Estaba en 1 -> impacto lo voltea a 0 y sale hacia el colector
         state.X[i] = 0;
         ping(560 - i * 45);
         render();
-        await rollPath([[115, POS_X[i].y], [175, POS_X[i].y + 18], [175, 655], [320, 682]]);
+        await rollPath([[115, POS_X[i].y], [175, POS_X[i].y + 18], [175, 755], [320, 782]]);
         return true;
       } else {
-        // Estaba en 0 -> impacto lo voltea a 1 (pide préstamo) y cae al trinquete de abajo
         state.X[i] = 1;
         ping(310 + i * 25);
         render();
-        const nextY = i + 1 < 3 ? POS_X[i + 1].y : 655;
+        const nextY = i + 1 < 3 ? POS_X[i + 1].y : 755;
         await rollPath([[115, POS_X[i].y], [115, nextY]]);
         i++;
       }
@@ -933,39 +1016,45 @@
         return false;
       }
 
-      const b = state.bitCursor++;
+      // ¡La pelota rebota físicamente por el árbol repartidor (D0 -> DL/DR) hacia M1..M4!
+      const b = await routeThroughTree();
+      state.bitCursor++;
       const w = 1 << b;
       const before = valOf(state.S);
       if (state.Y[b] === 0) {
-        await dropIntoHole(b);
+        await dropIntoHole(b, true);
         setNarr(
-          `Compuerta M${b + 1} = 0 (Agujero)`,
-          `La pelota cayó por el agujero de M${b + 1}: no modifica A (${before})`,
-          `Como <b>M${b + 1} = 0</b>, la barrera dejó el <b>agujero abierto</b>. La pelota se escapó por ahí y no cruzó hacia <b>A${b + 1}</b>.`,
+          `Árbol → M${b + 1} = 0 (Agujero)`,
+          `El árbol repartidor envió la pelota a M${b + 1}: cayó al agujero`,
+          `Los 3 trinquetes (<b>D0, DL, DR</b>) dirigieron esta pelota al canal <b>M${b + 1}</b>. Como <b>M${b + 1} = 0</b>, la barrera dejó el <b>agujero abierto</b> y A quedó en <b>${before}</b>.`,
           state.bitCursor >= 4 ? `FIN · A = ${before}` : `M${b + 1}=0 → agujero`
         );
       } else if (state.mode === "add") {
-        await rippleAdd(b);
+        await rippleAdd(b, true);
         const after = valOf(state.S);
         setNarr(
-          `SUMAR · Bit M${b + 1} = 1`,
-          `Puente cerrado → sumó +${w}: A pasó de ${before} → ${after}`,
-          `Como <b>M${b + 1} = 1</b>, la barrera tapó el agujero y guió la pelota directo al trinquete <b>A${b + 1}</b> sumando <b>+${w}</b>.`,
+          `Árbol → M${b + 1} = 1 (Puente)`,
+          `El árbol envió la pelota a M${b + 1} → sumó +${w}: A (${before} → ${after})`,
+          `Los trinquetes <b>D0/DL/DR</b> guiaron la pelota a <b>M${b + 1}</b>. Como <b>M${b + 1} = 1</b>, la barrera tapó el agujero y cruzó el puente hacia <b>A${b + 1}</b>.`,
           state.bitCursor >= 4 ? `FIN · A = ${after}` : `A = ${after}`
         );
       } else {
-        await rippleSub(b);
+        await rippleSub(b, true);
         const after = valOf(state.S);
         setNarr(
-          `RESTAR · Bit M${b + 1} = 1`,
-          `Puente cerrado → restó −${w}: A pasó de ${before} → ${after}`,
-          `Como <b>M${b + 1} = 1</b>, la barrera guió la pelota hacia <b>A${b + 1}</b> restando <b>${w}</b> y pidiendo préstamo hacia abajo cuando encontró un 0.`,
+          `Árbol → M${b + 1} = 1 (Puente)`,
+          `El árbol envió la pelota a M${b + 1} → restó −${w}: A (${before} → ${after})`,
+          `Los trinquetes <b>D0/DL/DR</b> guiaron la pelota a <b>M${b + 1}</b>. Como <b>M${b + 1} = 1</b>, la barrera cruzó hacia <b>A${b + 1}</b> restando <b>${w}</b>.`,
           state.bitCursor >= 4 ? `FIN · A = ${after}` : `A = ${after}`
         );
       }
 
       const hasMore = state.bitCursor < 4;
-      if (!hasMore) state.bitCursor = 0; // listo para el siguiente cálculo
+      if (!hasMore) {
+        state.bitCursor = 0;
+        state.dist = { d0: 0, dl: 0, dr: 0 };
+        render();
+      }
       state.busy = false;
       return hasMore;
     }
@@ -980,15 +1069,19 @@
       }
       await decrementX();
       const beforeS = valOf(state.S);
-      for (let b = 0; b < 4; b++) {
-        if (state.Y[b] === 1) await rippleAdd(b);
+      state.dist = { d0: 0, dl: 0, dr: 0 };
+      render();
+      for (let k = 0; k < 4; k++) {
+        const b = await routeThroughTree();
+        if (state.Y[b] === 1) await rippleAdd(b, true);
+        else await dropIntoHole(b, true);
       }
       const afterS = valOf(state.S);
       const xAfter = valOf(state.X);
       setNarr(
         `MULTIPLICAR · Quedan Q=${xAfter}`,
         `Vuelta lista: Q (${xBefore}→${xAfter}) y A += ${yVal} → ${afterS}`,
-        `La primera canica bajó por <b>Q1–Q3</b> descontando 1 vuelta; luego cada bit encendido de <b>M (${yVal})</b> cruzó su puente hacia <b>A</b> (${beforeS} → <b>${afterS}</b>).`,
+        `La primera canica descontó 1 en <b>Q1–Q3</b>; luego 4 canicas pasaron por el <b>árbol repartidor (D0/DL/DR)</b> hacia <b>M1–M4</b> sumando ${yVal} en <b>A</b> (${beforeS} → <b>${afterS}</b>).`,
         xAfter === 0 ? `FIN · A = ${afterS}` : `Faltan ${xAfter} vueltas`
       );
       state.busy = false;
@@ -1000,9 +1093,10 @@
   }
 
   // Entradas arbitrarias sincronizadas
-  inX.addEventListener("input", () => { if (!state.busy) { setBits(state.X, inX.value); state.bitCursor = 0; render(); } });
-  inY.addEventListener("input", () => { if (!state.busy) { setBits(state.Y, inY.value); state.bitCursor = 0; render(); } });
-  inS.addEventListener("input", () => { if (!state.busy) { setBits(state.S, inS.value); state.bitCursor = 0; render(); } });
+  const resetDist = () => { state.bitCursor = 0; state.dist = { d0: 0, dl: 0, dr: 0 }; };
+  inX.addEventListener("input", () => { if (!state.busy) { setBits(state.X, inX.value); resetDist(); render(); } });
+  inY.addEventListener("input", () => { if (!state.busy) { setBits(state.Y, inY.value); resetDist(); render(); } });
+  inS.addEventListener("input", () => { if (!state.busy) { setBits(state.S, inS.value); resetDist(); render(); } });
 
   document.getElementById("btnDropOne").addEventListener("click", () => { dropStep(); });
   document.getElementById("btnRunAuto").addEventListener("click", async () => {
@@ -1024,7 +1118,7 @@
     const btn = e.target.closest("button[data-mode]");
     if (!btn || state.busy) return;
     state.mode = btn.dataset.mode;
-    state.bitCursor = 0;
+    resetDist();
     render();
   });
 
@@ -1032,7 +1126,7 @@
     btn.addEventListener("click", () => {
       if (state.busy) return;
       const p = btn.dataset.p;
-      state.bitCursor = 0;
+      resetDist();
       if (p === "add3_7") {
         state.mode = "add"; setBits(state.S, 3); setBits(state.Y, 7);
         setNarr("Listo: 3 + 7", "A = 3 (0000011₂) + M = 7 (0111₂)", "Pulsa <b>Ejecutar todo</b> o <b>Soltar 1 paso →</b> para ver cómo las pelotas suman 3 + 7 = <b>10</b> en A.", "LISTO · 3 + 7");
