@@ -259,6 +259,20 @@
   }
   .narr-panel h3 { margin: 0; font-size: 1.08rem; }
   .narr-panel p { margin: 0; font-size: 14px; color: var(--fg); line-height: 1.6; }
+
+  /* Mini-animación en cámara lenta del trinquete (1 bit físico) */
+  .ratchet-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin: 8px 0;
+  }
+  .ratchet-arm {
+    transition: transform 0.38s cubic-bezier(0.34, 1.45, 0.64, 1);
+  }
 </style>
 </head>
 <body>
@@ -444,11 +458,54 @@
         </p>
       </div>
 
-      <section class="panel" style="font-size:13.5px;color:var(--muted)">
-        <div class="eyebrow">Prueba cualquier combinación</div>
-        <p style="margin:0">
-          Puedes escribir <b>cualquier entero</b> en <code>X</code> (0–7), <code>Y</code> (0–15) y <code>S</code> inicial (0–127)
-          para comprobar cómo la gravedad calcula tu propia cuenta en binario.
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+          <div class="eyebrow" style="margin:0">Zoom · Cómo funciona 1 trinquete</div>
+          <span class="mono" style="font-size:11.5px;color:var(--gold)" id="ratchetStateTag">Estado: 0</span>
+        </div>
+
+        <svg class="ratchet-svg" viewBox="0 0 360 195" aria-label="Animación en cámara lenta de un trinquete binario">
+          <!-- Embudo superior y dos salidas -->
+          <path d="M 162 8 L 162 48 M 198 8 L 198 48" stroke="#2c4e59" stroke-width="3" fill="none"/>
+          <path d="M 180 12 L 180 78" stroke="rgba(45,212,191,0.22)" stroke-width="2" stroke-dasharray="4 4"/>
+
+          <!-- Salida izquierda: ACARREO -->
+          <path d="M 140 122 L 72 152 L 72 184" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round" stroke-opacity="0.22"/>
+          <path d="M 140 122 L 72 152 L 72 184" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 4"/>
+          <text x="16" y="176" style="font-family:var(--mono);font-size:10px;fill:#fbbf24;font-weight:700">ACARREO ↓</text>
+          <text x="16" y="189" style="font-family:var(--mono);font-size:9px;fill:#8ba8ae">(1 → 0, lleva 1)</text>
+
+          <!-- Salida derecha: FIN -->
+          <path d="M 220 122 L 288 152 L 288 184" fill="none" stroke="#2dd4bf" stroke-width="14" stroke-linecap="round" stroke-opacity="0.22"/>
+          <path d="M 220 122 L 288 152 L 288 184" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="4 4"/>
+          <text x="242" y="176" style="font-family:var(--mono);font-size:10px;fill:#2dd4bf;font-weight:700">COLECTOR</text>
+          <text x="236" y="189" style="font-family:var(--mono);font-size:9px;fill:#8ba8ae">(0 → 1, termina)</text>
+
+          <!-- Etiquetas de estado -->
+          <text x="118" y="68" style="font-family:var(--mono);font-size:12px;fill:#2dd4bf;font-weight:800">0</text>
+          <text x="234" y="68" style="font-family:var(--mono);font-size:12px;fill:#fbbf24;font-weight:800">1</text>
+
+          <!-- Trinquete basculante en cámara lenta -->
+          <g transform="translate(180, 102)">
+            <circle r="38" fill="#0c1c22" stroke="#26444e" stroke-width="1.5"/>
+            <g id="ratchetArm" class="ratchet-arm" style="transform:rotate(-32deg)">
+              <!-- Brazos en T del trinquete -->
+              <path d="M -32 -7 L 32 -7 L 32 7 L 7 7 L 7 30 L -7 30 L -7 7 L -32 7 Z"
+                    id="ratchetPath" fill="rgba(45,212,191,0.28)" stroke="#2dd4bf" stroke-width="2.2"/>
+              <circle r="5" fill="#fbbf24" stroke="#071013" stroke-width="1.5"/>
+            </g>
+          </g>
+
+          <!-- Pelota en cámara lenta -->
+          <circle id="ratchetBall" cx="180" cy="20" r="10" fill="url(#sphereGrad)" stroke="#fef3c7" stroke-width="1" opacity="0"/>
+        </svg>
+
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-gold" style="padding:7px 14px;font-size:13px" id="btnRatchetDrop">Soltar pelota (cámara lenta) →</button>
+          <button class="btn btn-ghost" style="padding:7px 12px;font-size:13px" id="btnRatchetFlip">Voltear 0 ↔ 1</button>
+        </div>
+        <p id="ratchetExplain" style="margin:8px 0 0;font-size:13px;color:var(--muted);line-height:1.5">
+          El trinquete está en <b>0</b>: la próxima pelota caerá sobre el brazo, lo volteará a <b>1</b> y saldrá por la derecha al colector (sin acarreo).
         </p>
       </section>
     </div>
@@ -846,6 +903,77 @@
   });
 
   render();
+
+  // ========== MINI-ANIMACIÓN EN CÁMARA LENTA DEL TRINQUETE (1 BIT) ==========
+  let rBit = 0;
+  let rBusy = false;
+
+  function renderRatchet() {
+    const arm = document.getElementById("ratchetArm");
+    const path = document.getElementById("ratchetPath");
+    arm.style.transform = `rotate(${rBit === 1 ? 32 : -32}deg)`;
+    path.setAttribute("fill", rBit === 1 ? "rgba(245,158,11,0.28)" : "rgba(45,212,191,0.28)");
+    path.setAttribute("stroke", rBit === 1 ? "#f59e0b" : "#2dd4bf");
+    document.getElementById("ratchetStateTag").textContent = `Estado: ${rBit}`;
+    document.getElementById("ratchetExplain").innerHTML = rBit === 0
+      ? `El trinquete está en <b>0 (menta)</b>: la próxima pelota lo empujará a <b>1</b> y saldrá por la derecha al <b>colector</b> (sin acarreo).`
+      : `El trinquete está en <b>1 (cobre)</b>: la próxima pelota lo devolverá a <b>0</b> y caerá por la izquierda como <b>ACARREO ↓</b> hacia el siguiente bit.`;
+  }
+
+  function animateRatchetBall(pts, msPerSeg = 340) {
+    return new Promise((resolve) => {
+      const b = document.getElementById("ratchetBall");
+      b.setAttribute("opacity", "1");
+      let i = 0;
+      function seg() {
+        if (i >= pts.length - 1) { b.setAttribute("opacity", "0"); resolve(); return; }
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+        const t0 = performance.now();
+        function frame(now) {
+          const t = Math.min(1, (now - t0) / msPerSeg);
+          const e = t * (2 - t);
+          b.setAttribute("cx", x0 + (x1 - x0) * e);
+          b.setAttribute("cy", y0 + (y1 - y0) * e);
+          if (t < 1) requestAnimationFrame(frame);
+          else { i++; seg(); }
+        }
+        requestAnimationFrame(frame);
+      }
+      seg();
+    });
+  }
+
+  document.getElementById("btnRatchetDrop").addEventListener("click", async () => {
+    if (rBusy) return;
+    rBusy = true;
+    const was = rBit;
+    // 1) Caída por gravedad hasta golpear el brazo del trinquete
+    await animateRatchetBall([[180, 14], [180, 76]], 380);
+    // 2) Impacto: el peso de la pelota voltea el trinquete (0->1 o 1->0)
+    rBit ^= 1;
+    ping(was === 0 ? 600 : 350);
+    renderRatchet();
+    // 3) Salida guiada según el estado previo
+    if (was === 0) {
+      await animateRatchetBall([[180, 76], [222, 122], [288, 152], [288, 184]], 320);
+      document.getElementById("ratchetExplain").innerHTML =
+        `<b>0 → 1:</b> el peso de la pelota volteó el trinquete a <b>1</b> y la desvió al <b>colector</b>. ¡Ahora el bit guarda un 1!`;
+    } else {
+      await animateRatchetBall([[180, 76], [138, 122], [72, 152], [72, 184]], 320);
+      document.getElementById("ratchetExplain").innerHTML =
+        `<b>1 → 0 + ACARREO ↓:</b> como ya estaba en 1, la pelota lo regresó a <b>0</b> y rodó hacia la izquierda para sumar <b>+1</b> al siguiente bit.`;
+    }
+    rBusy = false;
+  });
+
+  document.getElementById("btnRatchetFlip").addEventListener("click", () => {
+    if (rBusy) return;
+    rBit ^= 1;
+    ping(460);
+    renderRatchet();
+  });
+
+  renderRatchet();
 </script>
 </body>
 </html>
