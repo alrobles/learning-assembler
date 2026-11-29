@@ -348,22 +348,23 @@
       <button class="pill-btn" data-mode="add">SUMAR (A + M)</button>
       <button class="pill-btn" data-mode="sub">RESTAR (A − M)</button>
       <button class="pill-btn active" data-mode="mul">MULTIPLICAR (Q × M)</button>
+      <button class="pill-btn" data-mode="div">DIVIDIR (A ÷ M)</button>
     </div>
   </div>
 
   <!-- Qué es cada parte de la computadora mecánica -->
   <div class="legend-3">
     <div class="leg-card" style="--leg-c: var(--blue)">
-      <div class="top"><span>1 · Registro Q (Q1–Q3)</span><span class="eq">x86_64: contador (rcx)</span></div>
-      <p><b>El contador de vueltas (3 bits, 0–7):</b> guarda cuántas veces repetir una suma al multiplicar. Usa <b>trinquetes</b> que descuentan 1 cada vez que baja una pelota.</p>
+      <div class="top"><span>1 · Registro Q (Q1–Q3)</span><span class="eq">x86_64: contador / cociente</span></div>
+      <p><b>Multiplicador / Cociente (3 bits, 0–7):</b> en multiplicar descuenta vueltas hasta disparar la compuerta <b>NOR (HALT)</b>; en dividir cuenta el <b>cociente</b>.</p>
     </div>
     <div class="leg-card" style="--leg-c: var(--gold)">
       <div class="top"><span>2 · Memoria M (M1–M4)</span><span class="eq">x86_64: memoria / rsi</span></div>
-      <p><b>El número guardado (4 bits, 0–15):</b> recuerda un dato fijo sin borrarse al usarlo. Usa <b>agujeros</b>: si el bit es <code>0</code> la pelota cae al vacío; si es <code>1</code> cruza hacia A.</p>
+      <p><b>El número guardado (4 bits, 0–15):</b> recuerda un dato fijo. Usa <b>agujeros</b>: si el bit es <code>0</code> la pelota cae al vacío; si es <code>1</code> cruza hacia A.</p>
     </div>
     <div class="leg-card" style="--leg-c: var(--mint)">
-      <div class="top"><span>3 · Acumulador A (A1–A7)</span><span class="eq">x86_64: acumulador (rax)</span></div>
-      <p><b>Donde vive el resultado (7 bits, 0–127):</b> va acumulando cada pelota que llega. Sus <b>trinquetes en cascada</b> pasan el acarreo hacia abajo — es el abuelo directo de <code>rax</code>.</p>
+      <div class="top"><span>3 · Acumulador A (A1–A7)</span><span class="eq">x86_64: rax + CF</span></div>
+      <p><b>Resultado / Residuo (7 bits, 0–127):</b> acumula cada pelota en cascada. Si desborda más allá de <code>A7</code> (127+1), enciende el sensor físico <b>CF (Overflow)</b>.</p>
     </div>
   </div>
 
@@ -432,7 +433,14 @@
         <!-- Marcos de las 3 columnas -->
         <rect class="zone-plate" x="34" y="228" width="162" height="260" rx="10"/>
         <text x="46" y="246" class="plate-title">COL 1 · Q1–Q3</text>
-        <text x="46" y="478" class="plate-sub">Multiplicador (3 bits)</text>
+        <text x="46" y="478" class="plate-sub">Mult. / Cociente (3b)</text>
+
+        <!-- Sensor físico NOR (Q=0 -> HALT, equivalente a ZF) -->
+        <g id="sensorNor" transform="translate(115, 526)">
+          <rect x="-74" y="-22" width="148" height="44" rx="8" fill="#0d1e24" stroke="#25444e" stroke-width="1.6"/>
+          <text x="0" y="-4" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#8fb0b6;font-weight:800">NOR (Q=0) · ZF</text>
+          <text id="norLabel" x="0" y="13" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#6e8d94">Q ≠ 0 (activo)</text>
+        </g>
 
         <rect class="zone-plate" x="214" y="228" width="162" height="334" rx="10"/>
         <text x="226" y="246" class="plate-title">COL 2 · M1–M4</text>
@@ -442,6 +450,13 @@
         <text x="404" y="246" class="plate-title">COL 3 · A1–A7</text>
         <text x="404" y="752" class="plate-sub">Acumulador ↓ (0–127)</text>
 
+        <!-- Sensor físico CF (Overflow al fondo de A7) -->
+        <g id="sensorCf" transform="translate(515, 785)">
+          <rect x="-76" y="-19" width="152" height="38" rx="8" fill="#0d1e24" stroke="#25444e" stroke-width="1.6"/>
+          <text x="0" y="-2" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#8fb0b6;font-weight:800">SENSOR CF (A7)</text>
+          <text id="cfLabel" x="0" y="12" text-anchor="middle" style="font-family:var(--mono);font-size:10px;fill:#6e8d94">CF = 0 (en rango)</text>
+        </g>
+
         <!-- Capas dinámicas de compuertas -->
         <g id="layerDist"></g>
         <g id="layerX"></g>
@@ -449,8 +464,8 @@
         <g id="layerS"></g>
 
         <!-- Colector inferior -->
-        <rect x="210" y="766" width="220" height="38" rx="9" fill="#0f2127" stroke="#2dd4bf" stroke-width="1.5"/>
-        <text id="basinText" x="320" y="790" text-anchor="middle" class="plate-title">COLECTOR · LISTO</text>
+        <rect x="200" y="766" width="220" height="38" rx="9" fill="#0f2127" stroke="#2dd4bf" stroke-width="1.5"/>
+        <text id="basinText" x="310" y="790" text-anchor="middle" class="plate-title">COLECTOR · LISTO</text>
 
         <!-- Canica metálica animada -->
         <circle id="marble" cx="565" cy="32" r="10.5" fill="url(#sphereGrad)" stroke="#fef3c7" stroke-width="1" opacity="0"/>
@@ -501,8 +516,8 @@
           <button class="preset-btn" data-p="add3_7">3 + 7 (= 10)</button>
           <button class="preset-btn" data-p="sub6_4">6 − 4 (= 2)</button>
           <button class="preset-btn" data-p="mul5x3">5 × 3 (= 15)</button>
-          <button class="preset-btn" data-p="mul7x15">7 × 15 (= 105)</button>
-          <button class="preset-btn" data-p="count">Contar +1</button>
+          <button class="preset-btn" data-p="div14_3">14 ÷ 3 (Q=4, r=2)</button>
+          <button class="preset-btn" data-p="cf127">127 + 1 (CF=1)</button>
         </div>
       </section>
 
@@ -588,6 +603,7 @@
     Y: [1, 1, 0, 0],               // M = 3
     S: [0, 0, 0, 0, 0, 0, 0],      // A = 0
     dist: { d0: 0, dl: 0, dr: 0 }, // Árbol repartidor de 3 trinquetes (1->4)
+    cf: 0,                         // Sensor físico de desbordamiento al fondo de A7
     balls: 0,
     busy: false,
     bitCursor: 0,
@@ -788,25 +804,71 @@
       bb.appendChild(rowEl);
     }
 
+    // Sensores físicos NOR (Q=0 -> ZF/HALT) y CF (Overflow en A7)
+    const norG = document.getElementById("sensorNor");
+    const norRect = norG.querySelector("rect");
+    const norLbl = document.getElementById("norLabel");
+    if (xv === 0) {
+      norRect.setAttribute("stroke", "#f43f5e");
+      norRect.setAttribute("fill", "rgba(244,63,94,0.16)");
+      norLbl.setAttribute("fill", "#fb7185");
+      norLbl.textContent = "ZF=1 · HALT!";
+    } else {
+      norRect.setAttribute("stroke", "#25444e");
+      norRect.setAttribute("fill", "#0d1e24");
+      norLbl.setAttribute("fill", "#6e8d94");
+      norLbl.textContent = `Q = ${xv} (ZF=0)`;
+    }
+
+    const cfG = document.getElementById("sensorCf");
+    const cfRect = cfG.querySelector("rect");
+    const cfLbl = document.getElementById("cfLabel");
+    if (state.cf === 1) {
+      cfRect.setAttribute("stroke", "#f59e0b");
+      cfRect.setAttribute("fill", "rgba(245,158,11,0.18)");
+      cfLbl.setAttribute("fill", "#fbbf24");
+      cfLbl.textContent = "CF = 1 · OVERFLOW!";
+    } else {
+      cfRect.setAttribute("stroke", "#25444e");
+      cfRect.setAttribute("fill", "#0d1e24");
+      cfLbl.setAttribute("fill", "#6e8d94");
+      cfLbl.textContent = "CF = 0 (en rango)";
+    }
+
     // Resalta exactamente qué cajas participan en el modo actual
     const cQ = document.getElementById("cardQ");
     const cM = document.getElementById("cardM");
     const cA = document.getElementById("cardA");
-    cQ.classList.toggle("unused", state.mode !== "mul");
+    cQ.classList.toggle("unused", state.mode !== "mul" && state.mode !== "div");
     cM.classList.toggle("unused", state.mode === "count");
-    cQ.classList.toggle("active-op", state.mode === "mul");
+    cQ.classList.toggle("active-op", state.mode === "mul" || state.mode === "div");
     cM.classList.toggle("active-op", state.mode !== "count");
-    cA.classList.toggle("active-op", state.mode === "add" || state.mode === "sub" || state.mode === "count");
+    cA.classList.toggle("active-op", state.mode !== "mul");
 
-    document.getElementById("lblQ").textContent = state.mode === "mul" ? "Q · 1.er núm (0–7)" : "Q (solo multiplicar)";
-    document.getElementById("lblM").textContent = state.mode === "sub" ? "M · restar (0–15)" : state.mode === "add" ? "M · sumar (0–15)" : state.mode === "mul" ? "M · 2.º núm (0–15)" : "M (no usado)";
-    document.getElementById("lblA").textContent = state.mode === "mul" ? "A · resultado (0–127)" : state.mode === "count" ? "A · contador (0–127)" : "A · inicial/res (0–127)";
+    document.getElementById("lblQ").textContent =
+      state.mode === "mul" ? "Q · vueltas (0–7)" :
+      state.mode === "div" ? "Q · cociente (0–7)" : "Q (mult / div)";
+    document.getElementById("lblM").textContent =
+      state.mode === "sub" ? "M · restar (0–15)" :
+      state.mode === "add" ? "M · sumar (0–15)" :
+      state.mode === "div" ? "M · divisor (1–15)" :
+      state.mode === "mul" ? "M · factor (0–15)" : "M (no usado)";
+    document.getElementById("lblA").textContent =
+      state.mode === "mul" ? "A · resultado (0–127)" :
+      state.mode === "div" ? "A · dividendo/res" :
+      state.mode === "count" ? "A · contador (0–127)" : "A · inicial/res";
 
     const fp = document.getElementById("formulaPreview");
-    if (state.mode === "count") fp.textContent = `A(${sv}) + 1 = ${(sv + 1) & 127}`;
-    else if (state.mode === "add") fp.textContent = `A(${sv}) + M(${yv}) = ${(sv + yv) & 127}`;
+    if (state.mode === "count") fp.textContent = `A(${sv}) + 1 = ${(sv + 1) & 127}${sv === 127 ? " (CF=1)" : ""}`;
+    else if (state.mode === "add") fp.textContent = `A(${sv}) + M(${yv}) = ${(sv + yv) & 127}${sv + yv > 127 ? " (CF=1)" : ""}`;
     else if (state.mode === "sub") fp.textContent = sv >= yv ? `A(${sv}) − M(${yv}) = ${sv - yv}` : `A(${sv}) < M(${yv}) (sube A)`;
-    else fp.textContent = `${sv ? `A(${sv}) + ` : ""}Q(${xv}) × M(${yv}) = ${(sv + xv * yv) & 127}`;
+    else if (state.mode === "div") {
+      if (yv === 0) fp.textContent = `A(${sv}) ÷ 0 → #DE (imposible)`;
+      else {
+        const qAdd = Math.min(7 - xv, Math.floor(sv / yv));
+        fp.textContent = `A(${sv}) ÷ M(${yv}) → Q=${xv + qAdd}, res=${sv - qAdd * yv}`;
+      }
+    } else fp.textContent = `${sv ? `A(${sv}) + ` : ""}Q(${xv}) × M(${yv}) = ${(sv + xv * yv) & 127}`;
 
     document.querySelectorAll("#modePills button").forEach((b) => {
       b.classList.toggle("active", b.dataset.mode === state.mode);
@@ -903,11 +965,16 @@
         flips++;
         ping(340 + i * 25);
         render();
-        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 755;
+        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 778;
         await rollPath([[470, POS_S[i].y], [470, nextY]]);
         i++;
       }
     }
+    // ¡La pelota desbordó más allá de A7 -> golpea el sensor CF (Overflow)!
+    state.cf = 1;
+    ping(220);
+    render();
+    await rollPath([[470, 778], [515, 785]]);
     return flips;
   }
 
@@ -931,11 +998,16 @@
         flips++;
         ping(290 + i * 25);
         render();
-        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 755;
+        const nextY = i + 1 < 7 ? POS_S[i + 1].y : 778;
         await rollPath([[470, POS_S[i].y], [470, nextY]]);
         i++;
       }
     }
+    // ¡La pelota desbordó más allá de A7 -> golpea el sensor CF (Overflow)!
+    state.cf = 1;
+    ping(220);
+    render();
+    await rollPath([[470, 778], [515, 785]]);
     return flips;
   }
 
@@ -965,9 +1037,37 @@
     });
   }
 
+  // Suma +1 en Q1–Q3 volteando cada trinquete EN EL INSTANTE DEL IMPACTO (usado en DIVIDIR)
+  async function incrementQ() {
+    await rollPath([[565, 32], [565, 74], [115, 74], [115, POS_X[0].y]]);
+    let i = 0;
+    while (i < 3) {
+      if (state.X[i] === 0) {
+        state.X[i] = 1;
+        ping(600 - i * 45);
+        render();
+        await rollPath([[115, POS_X[i].y], [175, POS_X[i].y + 18], [175, 755], [310, 782]]);
+        return true;
+      } else {
+        state.X[i] = 0;
+        ping(340 + i * 25);
+        render();
+        const nextY = i + 1 < 3 ? POS_X[i + 1].y : 526;
+        await rollPath([[115, POS_X[i].y], [115, nextY]]);
+        i++;
+      }
+    }
+    return false;
+  }
+
   // Resta 1 en Q volteando cada trinquete EN EL INSTANTE DEL IMPACTO (préstamo real ↓)
   async function decrementX() {
-    if (valOf(state.X) === 0) return false;
+    if (valOf(state.X) === 0) {
+      // Q=000 -> la pelota cae de largo por Q1->Q2->Q3 hasta el sensor físico NOR (HALT)!
+      await rollPath([[565, 32], [565, 74], [115, 74], [115, POS_X[0].y], [115, POS_X[2].y], [115, 526]]);
+      ping(210);
+      return false;
+    }
     await rollPath([[565, 32], [565, 74], [115, 74], [115, POS_X[0].y]]);
     let i = 0;
     while (i < 3) {
@@ -996,10 +1096,18 @@
     document.getElementById("basinText").textContent = "CANICA CAYENDO…";
 
     if (state.mode === "count") {
+      state.cf = 0;
       const before = valOf(state.S);
       const flips = await rippleAdd(0);
       const after = valOf(state.S);
-      setNarr("CONTAR (+1)", `Acumulador A: ${before} → ${after}`, `La canica entró arriba en <b>A1 (peso 1)</b> y volteó <b>${flips}</b> trinquete(s) cayendo hacia abajo.`, `A = ${after} · LISTO`);
+      setNarr(
+        state.cf ? "CONTAR · ¡CF = 1!" : "CONTAR (+1)",
+        state.cf ? `¡Desbordamiento! ${before} + 1 → ${after} (CF = 1)` : `Acumulador A: ${before} → ${after}`,
+        state.cf
+          ? `La canica atravesó los 7 trinquetes <b>A1→A7</b> (todos volvieron a 0) y golpeó el <b>sensor físico CF</b> al fondo — ¡así nace el Carry Flag en hardware!`
+          : `La canica entró arriba en <b>A1 (peso 1)</b> y volteó <b>${flips}</b> trinquete(s) cayendo hacia abajo.`,
+        state.cf ? "CF = 1 · OVERFLOW" : `A = ${after} · LISTO`
+      );
       state.busy = false;
       return true;
     }
@@ -1064,7 +1172,8 @@
       const xBefore = valOf(state.X);
       const yVal = valOf(state.Y);
       if (xBefore === 0) {
-        setNarr("FIN · Multiplicación lista", `Resultado final en A = ${valOf(state.S)}`, `La columna <b>Q llegó a 0</b>. La gravedad completó el producto en el Acumulador A.`, `FIN · A = ${valOf(state.S)}`);
+        await decrementX(); // hace caer la pelota hasta el sensor físico NOR (HALT)
+        setNarr("NOR (Q=0) · HALT", `¡Compuerta NOR disparó HALT! Resultado en A = ${valOf(state.S)}`, `Como <b>Q1=Q2=Q3=0</b>, la pelota cayó de largo hasta el sensor <b>NOR (ZF=1)</b> y detuvo la máquina con el producto exacto en A.`, `HALT · A = ${valOf(state.S)}`);
         state.busy = false;
         return false;
       }
@@ -1083,10 +1192,53 @@
         `MULTIPLICAR · Quedan Q=${xAfter}`,
         `Vuelta lista: Q (${xBefore}→${xAfter}) y A += ${yVal} → ${afterS}`,
         `La primera canica descontó 1 en <b>Q1–Q3</b>; luego 4 canicas pasaron por el <b>árbol repartidor (D0/DL/DR)</b> hacia <b>M1–M4</b> sumando ${yVal} en <b>A</b> (${beforeS} → <b>${afterS}</b>).`,
-        xAfter === 0 ? `FIN · A = ${afterS}` : `Faltan ${xAfter} vueltas`
+        xAfter === 0 ? `NOR (ZF=1) · A = ${afterS}` : `Faltan ${xAfter} vueltas`
       );
       state.busy = false;
       return xAfter > 0;
+    }
+
+    if (state.mode === "div") {
+      const aBefore = valOf(state.S);
+      const mVal = valOf(state.Y);
+      const qBefore = valOf(state.X);
+      if (mVal === 0) {
+        setNarr("ALARMA #DE", "División entre cero (M = 0)", `No se puede dividir entre <b>0</b>: la máquina entraría en un bucle infinito restando 0 para siempre. En x86_64 esto dispara <b>#DE</b>.`, "#DE · M = 0");
+        state.busy = false;
+        return false;
+      }
+      if (aBefore < mVal || qBefore >= 7) {
+        setNarr(
+          "HALT · División lista",
+          `Cociente Q = ${qBefore} · Residuo A = ${aBefore}`,
+          `Ya no cabe <b>M (${mVal})</b> dentro de <b>A (${aBefore})</b> (o Q llegó al tope de 3 bits). La máquina se detiene dejando el <b>cociente en Q</b> y el <b>residuo en A</b>.`,
+          `FIN · Q=${qBefore}, r=${aBefore}`
+        );
+        state.busy = false;
+        return false;
+      }
+      // 1) Restar M de A pasando 4 pelotas por el árbol repartidor
+      state.dist = { d0: 0, dl: 0, dr: 0 };
+      render();
+      for (let k = 0; k < 4; k++) {
+        const b = await routeThroughTree();
+        if (state.Y[b] === 1) await rippleSub(b, true);
+        else await dropIntoHole(b, true);
+      }
+      // 2) Sumar +1 al cociente Q1–Q3
+      await incrementQ();
+      const aAfter = valOf(state.S);
+      const qAfter = valOf(state.X);
+      const more = aAfter >= mVal && qAfter < 7;
+      setNarr(
+        `DIVIDIR · Q = ${qAfter}`,
+        `Restó M (${mVal}) a A (${aBefore}→${aAfter}) y sumó +1 en Q (${qBefore}→${qAfter})`,
+        `Dividir mecánicamente es <b>restar repetidamente</b>: cada vez que logramos restar <b>M (${mVal})</b> de <b>A</b>, cae una pelota por <b>Q1–Q3</b> para contar <b>+1</b> en el cociente. ` +
+        (more ? `Todavía cabe ${mVal} en ${aAfter}.` : `¡Listo! Cociente <b>Q = ${qAfter}</b>, residuo <b>A = ${aAfter}</b>.`),
+        more ? `Q=${qAfter}, queda A=${aAfter}` : `FIN · Q=${qAfter}, r=${aAfter}`
+      );
+      state.busy = false;
+      return more;
     }
 
     state.busy = false;
@@ -1094,7 +1246,7 @@
   }
 
   // Entradas arbitrarias sincronizadas
-  const resetDist = () => { state.bitCursor = 0; state.dist = { d0: 0, dl: 0, dr: 0 }; };
+  const resetDist = () => { state.bitCursor = 0; state.cf = 0; state.dist = { d0: 0, dl: 0, dr: 0 }; };
   inX.addEventListener("input", () => { if (!state.busy) { setBits(state.X, inX.value); resetDist(); render(); } });
   inY.addEventListener("input", () => { if (!state.busy) { setBits(state.Y, inY.value); resetDist(); render(); } });
   inS.addEventListener("input", () => { if (!state.busy) { setBits(state.S, inS.value); resetDist(); render(); } });
@@ -1136,10 +1288,12 @@
         setNarr("Listo: 6 − 4", "A = 6 (0000110₂) − M = 4 (0100₂)", "Pulsa <b>Ejecutar todo</b> para ver caer en los agujeros M1, M2, M4 y restar −4 en M3 hasta dejar <b>2</b> en A.", "LISTO · 6 − 4");
       } else if (p === "mul5x3") {
         state.mode = "mul"; setBits(state.X, 5); setBits(state.Y, 3); setBits(state.S, 0);
-      } else if (p === "mul7x15") {
-        state.mode = "mul"; setBits(state.X, 7); setBits(state.Y, 15); setBits(state.S, 0);
-      } else {
-        state.mode = "count"; setBits(state.S, 0);
+      } else if (p === "div14_3") {
+        state.mode = "div"; setBits(state.S, 14); setBits(state.Y, 3); setBits(state.X, 0);
+        setNarr("Listo: 14 ÷ 3", "A = 14 (dividendo), M = 3 (divisor), Q = 0", "Pulsa <b>Ejecutar todo</b> para ver cómo resta 3 cuatro veces hasta dejar <b>cociente Q = 4</b> y <b>residuo A = 2</b>.", "LISTO · 14 ÷ 3");
+      } else if (p === "cf127") {
+        state.mode = "count"; setBits(state.S, 127);
+        setNarr("Prueba de Overflow (CF)", "A = 127 (1111111₂)", "Pulsa <b>Soltar 1 paso →</b> para ver la pelota atravesar los 7 trinquetes A1→A7 y encender el <b>sensor CF = 1</b>.", "LISTO · 127 + 1");
       }
       render();
     });
