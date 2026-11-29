@@ -36,9 +36,9 @@ export function decodeByte(byte) {
     case 0x3: return { byte: b, op: "ADD", arg: 0, asm: "ADD", action: "4 pelotas por repartidor → A += M" };
     case 0x4: return { byte: b, op: "SUB", arg: 0, asm: "SUB", action: "4 pelotas por repartidor → A -= M" };
     case 0x5:
-      return lo === 1
-        ? { byte: b, op: "INC_Q", arg: 0, asm: "INC Q", action: "1 pelota en Q1–Q3 → Q += 1" }
-        : { byte: b, op: "DEC_Q", arg: 0, asm: "DEC Q", action: "1 pelota en Q1–Q3 → Q -= 1" };
+      if (lo === 1) return { byte: b, op: "INC_Q", arg: 0, asm: "INC Q", action: "1 pelota en Q → Q += 1" };
+      if (lo === 2) return { byte: b, op: "INC_M", arg: 0, asm: "INC M", action: "Incrementa M += 1 (para impares en √N)" };
+      return { byte: b, op: "DEC_Q", arg: 0, asm: "DEC Q", action: "1 pelota en Q → Q -= 1" };
     case 0x6: return { byte: b, op: "INC_A", arg: 0, asm: "INC A", action: "1 pelota en A1 → A += 1" };
     case 0x7:
       if (lo === 0) return { byte: b, op: "MOV_MA", arg: 0, asm: "MOV M, A", action: "Copia los 4 bits bajos de A hacia M" };
@@ -164,19 +164,28 @@ export const PRESETS = {
 
 export class ProtoCPU {
   constructor(bytes = [], init = {}) {
+    this.qBits = init.qBits ?? 3;
+    this.mBits = init.mBits ?? 4;
+    this.aBits = init.aBits ?? 7;
+    this.qMask = (1 << this.qBits) - 1;
+    this.mMask = (1 << this.mBits) - 1;
+    this.aMask = (1 << this.aBits) - 1;
     this.load(bytes, init);
   }
 
   load(bytes = [], init = {}) {
+    if (init.qBits) { this.qBits = init.qBits; this.qMask = (1 << this.qBits) - 1; }
+    if (init.mBits) { this.mBits = init.mBits; this.mMask = (1 << this.mBits) - 1; }
+    if (init.aBits) { this.aBits = init.aBits; this.aMask = (1 << this.aBits) - 1; }
     this.mem = new Uint8Array(16);
     this.mem.fill(0xf0); // rellena resto con HALT
     for (let i = 0; i < Math.min(16, bytes.length); i++) {
       this.mem[i] = bytes[i] & 0xff;
     }
     this.pc = 0;
-    this.Q = (init.Q ?? 0) & 0x7;
-    this.M = (init.M ?? 0) & 0xf;
-    this.A = (init.A ?? 0) & 0x7f;
+    this.Q = (init.Q ?? 0) & this.qMask;
+    this.M = (init.M ?? 0) & this.mMask;
+    this.A = (init.A ?? 0) & this.aMask;
     this.CF = 0;
     this.halted = false;
     this.steps = 0;
@@ -195,18 +204,19 @@ export class ProtoCPU {
   step() {
     if (this.halted) return null;
     const pcBefore = this.pc & 0xf;
-    const ins = decodeByte(this.mem[pcBefore]);
+    const rawByte = this.mem[pcBefore];
+    const ins = decodeByte(rawByte);
     const before = { Q: this.Q, M: this.M, A: this.A, ZF: this.ZF, CF: this.CF };
     let nextPc = (pcBefore + 1) & 0xf;
     let deltaText = ins.asm;
 
     switch (ins.op) {
       case "LOAD_Q":
-        this.Q = ins.arg & 0x7;
+        this.Q = (rawByte & 0xf) & this.qMask;
         deltaText = `Q: ${before.Q} → ${this.Q}`;
         break;
       case "LOAD_M":
-        this.M = ins.arg & 0xf;
+        this.M = (rawByte & 0xf) & this.mMask;
         deltaText = `M: ${before.M} → ${this.M}`;
         break;
       case "CLR_A":
@@ -216,53 +226,57 @@ export class ProtoCPU {
         break;
       case "ADD": {
         const sum = this.A + this.M;
-        this.CF = sum > 127 ? 1 : 0;
-        this.A = sum & 0x7f;
+        this.CF = sum > this.aMask ? 1 : 0;
+        this.A = sum & this.aMask;
         deltaText = `A: ${before.A} → ${this.A}${this.CF ? " (CF=1)" : ""}`;
         break;
       }
       case "SUB": {
         const diff = this.A - this.M;
         this.CF = diff < 0 ? 1 : 0;
-        this.A = (diff + 128) & 0x7f;
+        this.A = (diff + this.aMask + 1) & this.aMask;
         deltaText = `A: ${before.A} → ${this.A}${this.CF ? " (CF=1)" : ""}`;
         break;
       }
       case "DEC_Q":
-        this.Q = (this.Q - 1 + 8) & 0x7;
+        this.Q = (this.Q - 1 + this.qMask + 1) & this.qMask;
         deltaText = `Q: ${before.Q} → ${this.Q}${this.Q === 0 ? " (ZF=1)" : ""}`;
         break;
       case "INC_Q":
-        this.Q = (this.Q + 1) & 0x7;
+        this.Q = (this.Q + 1) & this.qMask;
         deltaText = `Q: ${before.Q} → ${this.Q}`;
+        break;
+      case "INC_M":
+        this.M = (this.M + 1) & this.mMask;
+        deltaText = `M: ${before.M} → ${this.M}`;
         break;
       case "INC_A": {
         const sum = this.A + 1;
-        this.CF = sum > 127 ? 1 : 0;
-        this.A = sum & 0x7f;
+        this.CF = sum > this.aMask ? 1 : 0;
+        this.A = sum & this.aMask;
         deltaText = `A: ${before.A} → ${this.A}${this.CF ? " (CF=1)" : ""}`;
         break;
       }
       case "MOV_MA":
-        this.M = this.A & 0xf;
+        this.M = this.A & this.mMask;
         deltaText = `M ← A (${this.M})`;
         break;
       case "SWAP_AM": {
-        const oldA = this.A & 0xf;
-        this.A = this.M & 0x7f;
+        const oldA = this.A & this.mMask;
+        this.A = this.M & this.aMask;
         this.M = oldA;
         deltaText = `A↔M (${this.A}, ${this.M})`;
         break;
       }
       case "SHL_A": {
         const shifted = this.A << 1;
-        this.CF = shifted > 127 ? 1 : 0;
-        this.A = shifted & 0x7f;
+        this.CF = shifted > this.aMask ? 1 : 0;
+        this.A = shifted & this.aMask;
         deltaText = `A×2: ${before.A} → ${this.A}${this.CF ? " (CF=1)" : ""}`;
         break;
       }
       case "MOV_MQ":
-        this.M = this.Q & 0xf;
+        this.M = this.Q & this.mMask;
         deltaText = `M ← Q (${this.M})`;
         break;
       case "JNZ":
@@ -321,13 +335,14 @@ export class ProtoCPU {
  * Compara el Ábaco físico con la Protocomputadora tras cada instrucción.
  */
 export function checkParity(abacus, cpu) {
-  for (let i = 0; i < 3; i++) {
+  const qB = cpu.qBits ?? 3, mB = cpu.mBits ?? 4, aB = cpu.aBits ?? 7;
+  for (let i = 0; i < qB; i++) {
     if (((abacus.Q >> i) & 1) !== ((cpu.Q >> i) & 1)) return { ok: false, diff: `Q[${i}]` };
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < mB; i++) {
     if (((abacus.M >> i) & 1) !== ((cpu.M >> i) & 1)) return { ok: false, diff: `M[${i}]` };
   }
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < aB; i++) {
     if (((abacus.A >> i) & 1) !== ((cpu.A >> i) & 1)) return { ok: false, diff: `A[${i}]` };
   }
   if (abacus.ZF !== cpu.ZF) return { ok: false, diff: "ZF" };
@@ -377,13 +392,14 @@ export function assembleGravedad8(source) {
     const parts = clean.split(" ");
     const op = parts[0];
     try {
-      if (op === "LOAD" && parts[1] === "Q") bytes.push(0x00 | parseNum(parts[2], 7));
+      if (op === "LOAD" && parts[1] === "Q") bytes.push(0x00 | parseNum(parts[2], 15));
       else if (op === "LOAD" && parts[1] === "M") bytes.push(0x10 | parseNum(parts[2], 15));
       else if (op === "CLR" && parts[1] === "A") bytes.push(0x20);
       else if (op === "ADD") bytes.push(0x30);
       else if (op === "SUB") bytes.push(0x40);
       else if (op === "DEC" && parts[1] === "Q") bytes.push(0x50);
       else if (op === "INC" && parts[1] === "Q") bytes.push(0x51);
+      else if (op === "INC" && parts[1] === "M") bytes.push(0x52);
       else if (op === "INC" && parts[1] === "A") bytes.push(0x60);
       else if (op === "MOV" && parts[1] === "M" && parts[2] === "A") bytes.push(0x70);
       else if (op === "SWAP") bytes.push(0x71);
@@ -404,47 +420,45 @@ export function assembleGravedad8(source) {
 export const PRO_PRESETS = {
   fibonacci: {
     id: "fibonacci",
-    label: "Fibonacci",
-    title: "Sucesión de Fibonacci (1, 2, 3, 5, 8, 13) con SWAP A, M",
-    desc: "Cada vuelta suma A + M y luego intercambia A ↔ M, generando Fibonacci con pura gravedad.",
-    asm: `; Fibonacci: 6 pasos -> A = 13\nLOAD Q, 5\nLOAD M, 1\nCLR A\nINC A\nLOOP:\n  ADD       ; A = A + M\n  SWAP A, M ; A <-> M\n  DEC Q\n  JNZ LOOP\nSWAP A, M   ; deja el mayor (13) en A\nHALT`,
-    cCode: "int A = 1, M = 1, Q = 5;\nwhile (Q--) {\n    int next = A + M;\n    M = A; A = next;\n} // A = 13",
-    pyCode: "a, m = 1, 1\nfor _ in range(5):\n    a, m = a + m, a\nprint(a)  # 13",
+    label: "Fibonacci (144)",
+    title: "Fibonacci 8-bit: 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144",
+    desc: "Con 8 bits en M y A (0–255) y 4 bits en Q (0–15), Fibonacci llega hasta 144.",
+    asm: `; Fibonacci 8-bit (10 pasos -> A = 144)\nLOAD Q, 10\nLOAD M, 1\nCLR A\nINC A\nLOOP:\n  ADD       ; A = A + M\n  SWAP A, M ; A <-> M (8 bits)\n  DEC Q\n  JNZ LOOP\nSWAP A, M   ; deja 144 en A\nHALT`,
+  },
+  sqrt49: {
+    id: "sqrt49",
+    label: "Raíz √49 = 7",
+    title: "Raíz cuadrada entera ⌊√49⌋ = 7 restando impares (1,3,5,7,9,11,13)",
+    desc: "Resta impares consecutivos (INC M; INC M) hasta disparar CF=1 en A8: el contador Q queda en 7.",
+    initA: 49,
+    asm: `; Raíz cuadrada entera de A=49 -> Q=7\nLOAD Q, 0\nLOAD M, 1   ; primer impar\nLOOP:\n  SUB       ; A -= impar\n  JC END    ; si A < 0 -> listo\n  INC Q     ; raíz += 1\n  INC M\n  INC M     ; siguiente impar (+2)\n  JNZ LOOP\nEND:\n  ADD       ; restaura residuo (0)\nHALT`,
   },
   pow2: {
     id: "pow2",
-    label: "Potencias 2⁶",
-    title: "Potencias de 2 (1 → 2 → 4 → 8 → 16 → 32 → 64) con SHL A",
-    desc: "Desplazar los bits de A una posición hacia abajo en el ábaco equivale exactamente a multiplicar por 2.",
-    asm: `; 2^6 = 64 desplazando bits\nLOAD Q, 6\nCLR A\nINC A       ; A = 1\nLOOP:\n  SHL A     ; A = A * 2\n  DEC Q\n  JNZ LOOP\nHALT`,
-    cCode: "int A = 1;\nfor (int Q = 6; Q > 0; Q--) {\n    A <<= 1; // 2, 4, 8, 16, 32, 64\n}",
-    pyCode: "a = 1\nfor _ in range(6):\n    a <<= 1\nprint(a)  # 64",
+    label: "Potencias 2⁷",
+    title: "Potencias de 2 en 8 bits (1 → 2 → 4 → 8 → 16 → 32 → 64 → 128)",
+    desc: "Desplaza los bits de A siete veces hasta llenar el bit 7 (128).",
+    asm: `; 2^7 = 128 desplazando bits\nLOAD Q, 7\nCLR A\nINC A       ; A = 1\nLOOP:\n  SHL A     ; A = A * 2\n  DEC Q\n  JNZ LOOP\nHALT`,
   },
   gauss: {
     id: "gauss",
-    label: "Gauss 1..7",
-    title: "Suma de Gauss: 1 + 2 + 3 + 4 + 5 + 6 + 7 = 28",
-    desc: "Copia el contador Q hacia M en cada vuelta (MOV M, Q) para sumar todos los enteros desde 7 hasta 1.",
-    asm: `; Suma triangular 7+6+5+4+3+2+1 = 28\nLOAD Q, 7\nCLR A\nLOOP:\n  MOV M, Q  ; M = Q\n  ADD       ; A += Q\n  DEC Q\n  JNZ LOOP\nHALT`,
-    cCode: "int A = 0;\nfor (int Q = 7; Q > 0; Q--) {\n    A += Q;\n} // 28",
-    pyCode: "print(sum(range(1, 8)))  # 28",
+    label: "Gauss 1..15",
+    title: "Suma de Gauss: 1 + 2 + … + 15 = 120",
+    desc: "Con Q de 4 bits (0–15), suma todos los enteros de 15 hasta 1 en A = 120.",
+    asm: `; Suma triangular 15+14+...+1 = 120\nLOAD Q, 15\nCLR A\nLOOP:\n  MOV M, Q  ; M = Q\n  ADD       ; A += Q\n  DEC Q\n  JNZ LOOP\nHALT`,
   },
   square: {
     id: "square",
-    label: "Cuadrado 7²",
-    title: "Elevar al cuadrado: 7² = 49 (en 7 bytes)",
-    desc: "Copia Q en M una sola vez (MOV M, Q) y luego suma M siete veces.",
-    asm: `; 7^2 = 49\nLOAD Q, 7\nMOV M, Q    ; M = 7\nCLR A\nLOOP:\n  ADD\n  DEC Q\n  JNZ LOOP\nHALT`,
-    cCode: "int Q = 7, M = Q, A = 0;\nwhile (Q--) A += M; // 49",
-    pyCode: "n = 7\nprint(n * n)  # 49",
+    label: "Cuadrado 15²",
+    title: "Elevar al cuadrado: 15² = 225 (en 7 bytes)",
+    desc: "Con 4 bits en Q y 8 bits en A (0–255), calcula 15 × 15 = 225.",
+    asm: `; 15^2 = 225\nLOAD Q, 15\nMOV M, Q    ; M = 15\nCLR A\nLOOP:\n  ADD\n  DEC Q\n  JNZ LOOP\nHALT`,
   },
   euclid: {
     id: "euclid",
     label: "Euclides MCD",
     title: "MCD(15, 6) = 3 — Algoritmo de Euclides (300 a.C.)",
-    desc: "Resta M de A hasta que dispare CF=1, restaura el residuo e intercambia A ↔ M hasta hallar el máximo común divisor.",
+    desc: "Resta M de A hasta CF=1, restaura el residuo e intercambia A ↔ M hasta hallar el máximo común divisor.",
     asm: `; MCD(15, 6) = 3 (Euclides)\nLOAD M, 15\nCLR A\nADD         ; A = 15\nLOAD M, 6   ; M = 6\nMOD:\n  SUB       ; A -= M\n  JC REST   ; si A < 0\n  LOAD Q, 1\n  JNZ MOD\nREST:\n  ADD       ; A = residuo (3)\n  SWAP A, M ; A=6, M=3\n  SUB       ; 6-3=3\n  SUB       ; 3-3=0 -> M=3 es el MCD!\n  SWAP A, M ; deja MCD=3 en A\nHALT`,
-    cCode: "int a = 15, m = 6;\nwhile (m != 0) {\n    int r = a % m;\n    a = m; m = r;\n} // a == 3",
-    pyCode: "import math\nprint(math.gcd(15, 6))  # 3",
   },
 };

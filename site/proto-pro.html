@@ -230,9 +230,9 @@
       </div>
       <div id="abacusMount"></div>
       <div class="big-readout">
-        <div class="big-box"><div class="k">Q (3b)</div><div class="v" id="bigQ">0</div></div>
-        <div class="big-box"><div class="k">M (4b)</div><div class="v" id="bigM">0</div></div>
-        <div class="big-box hl"><div class="k">Acumulador A</div><div class="v" id="bigA">0</div></div>
+        <div class="big-box"><div class="k">Q (4b · 0–15)</div><div class="v" id="bigQ">0</div></div>
+        <div class="big-box"><div class="k">M (8b · 0–255)</div><div class="v" id="bigM">0</div></div>
+        <div class="big-box hl"><div class="k">A (8b · 0–255)</div><div class="v" id="bigA">0</div></div>
       </div>
     </section>
 
@@ -286,20 +286,23 @@
 
   let currentKey = "fibonacci";
   let currentBytes = [];
+  let currentInitA = 0;
   let playing = false;
   let busy = false;
   let timer = null;
   let aTrace = [];
 
-  const cpu = new ProtoCPU();
-  const abacus = new AbacusWidget(document.getElementById("abacusMount"), { msPerSeg: 75 });
+  const PRO_BITS = { qBits: 4, mBits: 8, aBits: 8 };
+  const cpu = new ProtoCPU([], PRO_BITS);
+  const abacus = new AbacusWidget(document.getElementById("abacusMount"), { ...PRO_BITS, msPerSeg: 55 });
   const asmEditor = document.getElementById("asmEditor");
   const asmErr = document.getElementById("asmErr");
 
-  function loadBytes(bytes, title) {
+  function loadBytes(bytes, title, initA = 0) {
     stopPlay();
     currentBytes = bytes;
-    cpu.load(bytes);
+    currentInitA = initA;
+    cpu.load(bytes, { ...PRO_BITS, A: initA });
     abacus.setState({ Q: cpu.Q, M: cpu.M, A: cpu.A, CF: cpu.CF });
     aTrace = [];
     if (title) document.getElementById("proTitle").textContent = title;
@@ -312,7 +315,7 @@
     currentKey = key;
     const p = PRO_PRESETS[key];
     asmEditor.value = p.asm;
-    loadBytes(assembleGravedad8(p.asm), p.title);
+    loadBytes(assembleGravedad8(p.asm), p.title, p.initA ?? 0);
   }
 
   function renderPills() {
@@ -406,12 +409,12 @@
   document.getElementById("btnStep").addEventListener("click", () => { stopPlay(); doStep(); });
   document.getElementById("btnPlay").addEventListener("click", () => {
     if (playing) { stopPlay(); return; }
-    if (cpu.halted) loadBytes(currentBytes);
+    if (cpu.halted) loadBytes(currentBytes, null, currentInitA);
     playing = true;
     document.getElementById("btnPlay").textContent = "⏸ Pausar";
     playLoop();
   });
-  document.getElementById("btnReset").addEventListener("click", () => loadBytes(currentBytes));
+  document.getElementById("btnReset").addEventListener("click", () => loadBytes(currentBytes, null, currentInitA));
   document.getElementById("btnAssemble").addEventListener("click", () => {
     try {
       const bytes = assembleGravedad8(asmEditor.value);

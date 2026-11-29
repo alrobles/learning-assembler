@@ -18,6 +18,17 @@ export class AbacusWidget {
   constructor(container, opts = {}) {
     this.container = container;
     this.msPerSeg = opts.msPerSeg ?? 115;
+    this.qBits = opts.qBits ?? 3;
+    this.mBits = opts.mBits ?? 4;
+    this.aBits = opts.aBits ?? 7;
+    this.qMask = (1 << this.qBits) - 1;
+    this.mMask = (1 << this.mBits) - 1;
+    this.aMask = (1 << this.aBits) - 1;
+    const stepY = this.aBits >= 8 ? 64 : 74;
+    const startY = this.aBits >= 8 ? 276 : 290;
+    this.posQ = Array.from({ length: this.qBits }, (_, i) => ({ x: 115, y: startY + i * stepY, w: 1 << i, name: `Q${i + 1}` }));
+    this.posM = Array.from({ length: this.mBits }, (_, i) => ({ x: 295, y: startY + i * stepY, w: 1 << i, name: `M${i + 1}` }));
+    this.posA = Array.from({ length: this.aBits }, (_, i) => ({ x: 470, y: startY + i * stepY, w: 1 << i, name: `A${i + 1}` }));
     this.Q = 0;
     this.M = 0;
     this.A = 0;
@@ -65,7 +76,7 @@ export class AbacusWidget {
         <rect x="0" y="0" width="640" height="820" rx="10" fill="#071115"/>
         <rect x="0" y="0" width="640" height="820" rx="10" fill="url(#awDots)"/>
 
-        <text x="24" y="32" style="font-family:var(--display);font-size:17px;font-weight:800;fill:#eaf4f4">ÁBACO DE GRAVEDAD · 3×4</text>
+        <text x="24" y="32" style="font-family:var(--display);font-size:17px;font-weight:800;fill:#eaf4f4">ÁBACO DE GRAVEDAD · ${this.qBits}×${this.mBits}→${this.aBits}b</text>
         <text x="24" y="49" style="font-family:var(--mono);font-size:10px;fill:#709399">Tolva → Repartidor (3 trinquetes) → Q / M / A</text>
 
         <!-- Tolva superior -->
@@ -100,11 +111,11 @@ export class AbacusWidget {
 
         <!-- Marcos -->
         <rect x="34" y="228" width="162" height="260" rx="10" fill="rgba(13,27,32,0.7)" stroke="#244049" stroke-width="1.4" stroke-dasharray="4 3"/>
-        <text x="46" y="246" style="font-family:var(--mono);font-size:10.5px;font-weight:700;fill:#2dd4bf">COL 1 · Q1–Q3</text>
-        <rect x="214" y="228" width="162" height="334" rx="10" fill="rgba(13,27,32,0.7)" stroke="#244049" stroke-width="1.4" stroke-dasharray="4 3"/>
-        <text x="226" y="246" style="font-family:var(--mono);font-size:10.5px;font-weight:700;fill:#2dd4bf">COL 2 · M1–M4</text>
+        <text x="46" y="246" style="font-family:var(--mono);font-size:10.5px;font-weight:700;fill:#2dd4bf">COL 1 · Q1–Q${this.qBits}</text>
+        <rect x="214" y="228" width="162" height="${this.mBits >= 8 ? 534 : 334}" rx="10" fill="rgba(13,27,32,0.7)" stroke="#244049" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <text x="226" y="246" style="font-family:var(--mono);font-size:10.5px;font-weight:700;fill:#2dd4bf">COL 2 · M1–M${this.mBits}</text>
         <rect x="392" y="228" width="214" height="534" rx="10" fill="rgba(13,27,32,0.7)" stroke="#244049" stroke-width="1.4" stroke-dasharray="4 3"/>
-        <text x="404" y="246" style="font-family:var(--mono);font-size:10.5px;font-weight:700;fill:#2dd4bf">COL 3 · A1–A7</text>
+        <text x="404" y="246" style="font-family:var(--mono);font-size:10.5px;font-weight:700;fill:#2dd4bf">COL 3 · A1–A${this.aBits}</text>
 
         <!-- Sensor NOR(Q) -->
         <g data-id="nor" transform="translate(115, 526)">
@@ -148,9 +159,9 @@ export class AbacusWidget {
   }
 
   setState({ Q = 0, M = 0, A = 0, CF = 0 }) {
-    this.Q = Q & 7;
-    this.M = M & 15;
-    this.A = A & 127;
+    this.Q = Q & this.qMask;
+    this.M = M & this.mMask;
+    this.A = A & this.aMask;
     this.CF = CF ? 1 : 0;
     this.dist = { d0: 0, dl: 0, dr: 0 };
     this.$("basin").textContent = "COLECTOR · LISTO";
@@ -194,10 +205,10 @@ export class AbacusWidget {
       parent.appendChild(g);
     };
 
-    POS_Q.forEach((p, i) => drawRatchet(lQ, p, (this.Q >> i) & 1));
-    POS_A.forEach((p, i) => drawRatchet(lA, p, (this.A >> i) & 1));
+    this.posQ.forEach((p, i) => drawRatchet(lQ, p, (this.Q >> i) & 1));
+    this.posA.forEach((p, i) => drawRatchet(lA, p, (this.A >> i) & 1));
 
-    POS_M.forEach((p, i) => {
+    this.posM.forEach((p, i) => {
       const bit = (this.M >> i) & 1;
       const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
       g.setAttribute("transform", `translate(${p.x}, ${p.y})`);
@@ -308,21 +319,22 @@ export class AbacusWidget {
   }
 
   async rippleAddA(startBit, fromM = false) {
-    if (fromM) await this.roll([[295, POS_M[startBit].y], [470, POS_A[startBit].y]]);
-    else await this.roll([[565, 32], [565, 74], [470, 74], [470, POS_A[startBit].y]]);
+    const pM = this.posM[startBit] || this.posA[startBit];
+    if (fromM) await this.roll([[295, pM.y], [470, this.posA[startBit].y]]);
+    else await this.roll([[565, 32], [565, 74], [470, 74], [470, this.posA[startBit].y]]);
     let i = startBit;
-    while (i < 7) {
+    while (i < this.aBits) {
       if (((this.A >> i) & 1) === 0) {
         this.A |= (1 << i);
         this.ping(640 - i * 35);
         this.render();
-        await this.roll([[470, POS_A[i].y], [555, POS_A[i].y + 18], [555, 755], [310, 782]]);
+        await this.roll([[470, this.posA[i].y], [555, this.posA[i].y + 16], [555, 755], [310, 782]]);
         return;
       } else {
         this.A &= ~(1 << i);
         this.ping(340 + i * 25);
         this.render();
-        await this.roll([[470, POS_A[i].y], [470, i + 1 < 7 ? POS_A[i + 1].y : 778]]);
+        await this.roll([[470, this.posA[i].y], [470, i + 1 < this.aBits ? this.posA[i + 1].y : 778]]);
         i++;
       }
     }
@@ -333,20 +345,21 @@ export class AbacusWidget {
   }
 
   async rippleSubA(startBit) {
-    await this.roll([[295, POS_M[startBit].y], [470, POS_A[startBit].y]]);
+    const pM = this.posM[startBit] || this.posA[startBit];
+    await this.roll([[295, pM.y], [470, this.posA[startBit].y]]);
     let i = startBit;
-    while (i < 7) {
+    while (i < this.aBits) {
       if (((this.A >> i) & 1) === 1) {
         this.A &= ~(1 << i);
         this.ping(560 - i * 35);
         this.render();
-        await this.roll([[470, POS_A[i].y], [555, POS_A[i].y + 18], [555, 755], [310, 782]]);
+        await this.roll([[470, this.posA[i].y], [555, this.posA[i].y + 16], [555, 755], [310, 782]]);
         return;
       } else {
         this.A |= (1 << i);
         this.ping(290 + i * 25);
         this.render();
-        await this.roll([[470, POS_A[i].y], [470, i + 1 < 7 ? POS_A[i + 1].y : 778]]);
+        await this.roll([[470, this.posA[i].y], [470, i + 1 < this.aBits ? this.posA[i + 1].y : 778]]);
         i++;
       }
     }
@@ -364,12 +377,12 @@ export class AbacusWidget {
     basin.textContent = `EJECUTANDO: ${ins.asm}`;
     switch (ins.op) {
       case "LOAD_Q":
-        this.Q = ins.arg & 7;
+        this.Q = (ins.byte & 0xf) & this.qMask;
         this.ping(500);
         this.render();
         break;
       case "LOAD_M":
-        this.M = ins.arg & 15;
+        this.M = (ins.byte & 0xf) & this.mMask;
         this.ping(460);
         this.render();
         break;
@@ -380,13 +393,13 @@ export class AbacusWidget {
         this.render();
         break;
       case "MOV_MA":
-        this.M = this.A & 15;
+        this.M = this.A & this.mMask;
         this.ping(510);
         this.render();
         break;
       case "SWAP_AM": {
-        const oldA = this.A & 15;
-        this.A = this.M & 127;
+        const oldA = this.A & this.mMask;
+        this.A = this.M & this.aMask;
         this.M = oldA;
         this.ping(580);
         this.render();
@@ -394,15 +407,20 @@ export class AbacusWidget {
       }
       case "SHL_A": {
         const s = this.A << 1;
-        this.CF = s > 127 ? 1 : 0;
-        this.A = s & 127;
+        this.CF = s > this.aMask ? 1 : 0;
+        this.A = s & this.aMask;
         this.ping(this.CF ? 220 : 660);
         this.render();
         break;
       }
       case "MOV_MQ":
-        this.M = this.Q & 15;
+        this.M = this.Q & this.mMask;
         this.ping(500);
+        this.render();
+        break;
+      case "INC_M":
+        this.M = (this.M + 1) & this.mMask;
+        this.ping(520);
         this.render();
         break;
       case "INC_A":
@@ -411,55 +429,67 @@ export class AbacusWidget {
         break;
       case "ADD":
         this.CF = 0;
-        this.dist = { d0: 0, dl: 0, dr: 0 };
-        this.render();
-        for (let k = 0; k < 4; k++) {
-          const b = await this.routeThroughTree();
-          if ((this.M >> b) & 1) await this.rippleAddA(b, true);
-          else await this.dropHole(b);
+        if (this.mBits === 4) {
+          this.dist = { d0: 0, dl: 0, dr: 0 };
+          this.render();
+          for (let k = 0; k < 4; k++) {
+            const b = await this.routeThroughTree();
+            if ((this.M >> b) & 1) await this.rippleAddA(b, true);
+            else await this.dropHole(b);
+          }
+        } else {
+          for (let b = 0; b < this.mBits; b++) {
+            if ((this.M >> b) & 1) await this.rippleAddA(b, true);
+          }
         }
         break;
       case "SUB":
         this.CF = 0;
-        this.dist = { d0: 0, dl: 0, dr: 0 };
-        this.render();
-        for (let k = 0; k < 4; k++) {
-          const b = await this.routeThroughTree();
-          if ((this.M >> b) & 1) await this.rippleSubA(b);
-          else await this.dropHole(b);
+        if (this.mBits === 4) {
+          this.dist = { d0: 0, dl: 0, dr: 0 };
+          this.render();
+          for (let k = 0; k < 4; k++) {
+            const b = await this.routeThroughTree();
+            if ((this.M >> b) & 1) await this.rippleSubA(b);
+            else await this.dropHole(b);
+          }
+        } else {
+          for (let b = 0; b < this.mBits; b++) {
+            if ((this.M >> b) & 1) await this.rippleSubA(b);
+          }
         }
         break;
       case "DEC_Q":
-        await this.roll([[565, 32], [565, 74], [115, 74], [115, POS_Q[0].y]]);
-        for (let i = 0; i < 3; i++) {
+        await this.roll([[565, 32], [565, 74], [115, 74], [115, this.posQ[0].y]]);
+        for (let i = 0; i < this.qBits; i++) {
           if (((this.Q >> i) & 1) === 1) {
             this.Q &= ~(1 << i);
-            this.ping(560 - i * 45);
+            this.ping(560 - i * 40);
             this.render();
-            await this.roll([[115, POS_Q[i].y], [175, POS_Q[i].y + 18], [175, 755], [310, 782]]);
+            await this.roll([[115, this.posQ[i].y], [175, this.posQ[i].y + 16], [175, 755], [310, 782]]);
             break;
           } else {
             this.Q |= (1 << i);
             this.ping(310 + i * 25);
             this.render();
-            await this.roll([[115, POS_Q[i].y], [115, i + 1 < 3 ? POS_Q[i + 1].y : 526]]);
+            await this.roll([[115, this.posQ[i].y], [115, i + 1 < this.qBits ? this.posQ[i + 1].y : 526]]);
           }
         }
         break;
       case "INC_Q":
-        await this.roll([[565, 32], [565, 74], [115, 74], [115, POS_Q[0].y]]);
-        for (let i = 0; i < 3; i++) {
+        await this.roll([[565, 32], [565, 74], [115, 74], [115, this.posQ[0].y]]);
+        for (let i = 0; i < this.qBits; i++) {
           if (((this.Q >> i) & 1) === 0) {
             this.Q |= (1 << i);
-            this.ping(600 - i * 45);
+            this.ping(600 - i * 40);
             this.render();
-            await this.roll([[115, POS_Q[i].y], [175, POS_Q[i].y + 18], [175, 755], [310, 782]]);
+            await this.roll([[115, this.posQ[i].y], [175, this.posQ[i].y + 16], [175, 755], [310, 782]]);
             break;
           } else {
             this.Q &= ~(1 << i);
             this.ping(340 + i * 25);
             this.render();
-            await this.roll([[115, POS_Q[i].y], [115, i + 1 < 3 ? POS_Q[i + 1].y : 526]]);
+            await this.roll([[115, this.posQ[i].y], [115, i + 1 < this.qBits ? this.posQ[i + 1].y : 526]]);
           }
         }
         break;

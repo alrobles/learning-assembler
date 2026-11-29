@@ -111,17 +111,24 @@ const td = runWithParity(compileCustomOp(15, "/", 4).bytes);
 assert.equal(td.Q, 3);
 assert.equal(td.A, 3);
 
-// Tests Gravedad-8 Pro (ensamblador + 5 algoritmos avanzados)
-const runAsm = (src) => {
-  const cpu = new ProtoCPU(assembleGravedad8(src));
-  cpu.run();
+// Tests Gravedad-8 Pro (4b Q, 8b M, 8b A: Fibonacci 144, √49=7, 2^7=128, Gauss 120, 15^2=225, Euclides 3)
+const runPro = (preset) => {
+  const cpu = new ProtoCPU(assembleGravedad8(preset.asm), {
+    qBits: 4,
+    mBits: 8,
+    aBits: 8,
+    A: preset.initA ?? 0,
+  });
+  cpu.run(256);
   assert.equal(cpu.halted, true);
   return cpu;
 };
-assert.equal(runAsm(PRO_PRESETS.fibonacci.asm).A, 13);
-assert.equal(runAsm(PRO_PRESETS.pow2.asm).A, 64);
-assert.equal(runAsm(PRO_PRESETS.gauss.asm).A, 28);
-assert.equal(runAsm(PRO_PRESETS.square.asm).A, 49);
-assert.equal(runAsm(PRO_PRESETS.euclid.asm).A, 3);
+assert.equal(runPro(PRO_PRESETS.fibonacci).A, 144);
+assert.equal(runPro(PRO_PRESETS.sqrt49).Q, 7);
+assert.equal(runPro(PRO_PRESETS.sqrt49).A, 0);
+assert.equal(runPro(PRO_PRESETS.pow2).A, 128);
+assert.equal(runPro(PRO_PRESETS.gauss).A, 120);
+assert.equal(runPro(PRO_PRESETS.square).A, 225);
+assert.equal(runPro(PRO_PRESETS.euclid).A, 3);
 
-console.log("[ProtoCPU Gravedad-8] OK: 17 pruebas verificadas (incluye Fibonacci, 2^6, Gauss, 7^2 y Euclides).");
+console.log("[ProtoCPU Gravedad-8] OK: 18 pruebas verificadas (3/4/7b + Pro 4/8/8b: Fib 144, √49=7, 2^7=128, Gauss 120, 15^2=225, Euclides).");
