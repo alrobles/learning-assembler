@@ -201,6 +201,77 @@
     .bridge-pane { flex-direction: row; }
     .bridge-pulse, .parity-badge { width: auto; flex: 1; }
   }
+
+  .led-rows { display: flex; flex-direction: column; gap: 6px; }
+  .led-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: var(--mono);
+  }
+  .led-row .rname { font-size: 11.5px; font-weight: 700; color: var(--mint); min-width: 78px; }
+  .led-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .led-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    background: var(--code-bg);
+    border: 1px solid #223c45;
+    color: #5d7b82;
+  }
+  .led-dot.on {
+    background: rgba(45, 212, 191, 0.22);
+    border-color: var(--mint);
+    color: var(--mint);
+    box-shadow: 0 0 8px rgba(45, 212, 191, 0.35);
+  }
+  .led-dot.flag-on {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .layer-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: var(--code-bg);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    height: 34px;
+  }
+  .ltab {
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #7c9ca2;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .ltab.active { background: var(--purple); color: #fff; }
+  .layer-code {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: auto;
+    max-height: 220px;
+  }
 </style>
 </head>
 <body>
@@ -283,6 +354,16 @@
 
       <div class="mem16" id="mem16"></div>
 
+      <div class="led-rows" id="ledRows"></div>
+
+      <div class="layer-tabs" id="layerTabs">
+        <button class="ltab active" data-layer="asm">Ensamblador</button>
+        <button class="ltab" data-layer="bytes">Bytes</button>
+        <button class="ltab" data-layer="c">Mini-C</button>
+        <button class="ltab" data-layer="py">Python</button>
+      </div>
+      <pre class="layer-code" id="layerCode"></pre>
+
       <div class="isa-ref" id="branchLab" hidden>
         <b id="branchPrompt"></b>
         <button class="btn btn-ghost" id="predictTaken">Saltará</button>
@@ -343,10 +424,12 @@
   import { ProtoCPU, PRO_PRESETS, assembleGravedad8, decodeByte, fmtByte, checkParity } from "./js/proto_emu.js";
   import { AbacusWidget } from "./js/abacus_widget.js";
   import { initThemeToggle } from "./js/theme.js";
+  import { renderLedRows, renderCodeLayer } from "./js/code_layers.js";
 
   initThemeToggle("btnTheme");
 
   let currentKey = "sensor";
+  let activeLayer = "asm";
   let currentBytes = [];
   let currentInitA = 0;
   let playing = false;
@@ -462,6 +545,12 @@
       cell.innerHTML = `<span class="addr">${i.toString(16).toUpperCase()}</span><span class="hex">${fmtByte(dec.byte)}</span><span class="mn">${dec.asm}</span>`;
       m16.appendChild(cell);
     }
+    renderLedRows(document.getElementById("ledRows"), {
+      Q: cpu.Q, M: cpu.M, A: cpu.A, ZF: cpu.ZF, CF: cpu.CF, ...PRO_BITS,
+    });
+    renderCodeLayer(document.getElementById("layerCode"), {
+      mem: cpu.mem, pc: cpu.pc, layer: activeLayer, decodeFn: (b) => decodeByte(b, PRO_BITS),
+    });
     document.getElementById("stepRows").innerHTML = stepLog.map(({ number, event: e }) =>
       `<tr><td>${number}</td><td>${hexPC(e.pc)} → ${hexPC(e.after.pc)}</td><td>${fmtByte(e.ins.byte)}</td>` +
       ["Q", "M", "A", "ZF", "CF"].map(k => `<td>${e.after[k]}</td>`).join("") + "</tr>"
@@ -548,6 +637,14 @@
       asmErr.textContent = err.message;
       asmErr.hidden = false;
     }
+  });
+
+  document.querySelectorAll("#layerTabs .ltab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeLayer = btn.dataset.layer;
+      document.querySelectorAll("#layerTabs .ltab").forEach((b) => b.classList.toggle("active", b === btn));
+      render();
+    });
   });
 
   loadProPreset("sensor");
