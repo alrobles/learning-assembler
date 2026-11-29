@@ -26,6 +26,36 @@
   .mec-head h1 { font-size: clamp(1.7rem, 3.6vw, 2.4rem); margin: 0 0 6px; }
   .mec-head p { margin: 0; color: var(--muted); max-width: 740px; font-size: 15px; }
 
+  /* Leyenda clara de los 3 componentes (Registro Q, Memoria M, Acumulador A) */
+  .legend-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 860px) { .legend-3 { grid-template-columns: 1fr; } }
+  .leg-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--leg-c, var(--mint));
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .leg-card .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--leg-c, var(--mint));
+  }
+  .leg-card .eq { font-size: 10.5px; color: var(--dim); font-weight: 500; }
+  .leg-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.48; }
+  .leg-card b { color: var(--fg); }
+
   .mec-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.9fr);
@@ -316,6 +346,22 @@
       <button class="pill-btn" data-mode="add">SUMAR (A + M)</button>
       <button class="pill-btn" data-mode="sub">RESTAR (A − M)</button>
       <button class="pill-btn active" data-mode="mul">MULTIPLICAR (Q × M)</button>
+    </div>
+  </div>
+
+  <!-- Qué es cada parte de la computadora mecánica -->
+  <div class="legend-3">
+    <div class="leg-card" style="--leg-c: var(--blue)">
+      <div class="top"><span>1 · Registro Q (Q1–Q3)</span><span class="eq">x86_64: contador (rcx)</span></div>
+      <p><b>El contador de vueltas (3 bits, 0–7):</b> guarda cuántas veces repetir una suma al multiplicar. Usa <b>trinquetes</b> que descuentan 1 cada vez que baja una pelota.</p>
+    </div>
+    <div class="leg-card" style="--leg-c: var(--gold)">
+      <div class="top"><span>2 · Memoria M (M1–M4)</span><span class="eq">x86_64: memoria / rsi</span></div>
+      <p><b>El número guardado (4 bits, 0–15):</b> recuerda un dato fijo sin borrarse al usarlo. Usa <b>agujeros</b>: si el bit es <code>0</code> la pelota cae al vacío; si es <code>1</code> cruza hacia A.</p>
+    </div>
+    <div class="leg-card" style="--leg-c: var(--mint)">
+      <div class="top"><span>3 · Acumulador A (A1–A7)</span><span class="eq">x86_64: acumulador (rax)</span></div>
+      <p><b>Donde vive el resultado (7 bits, 0–127):</b> va acumulando cada pelota que llega. Sus <b>trinquetes en cascada</b> pasan el acarreo hacia abajo — es el abuelo directo de <code>rax</code>.</p>
     </div>
   </div>
 
