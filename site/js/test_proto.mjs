@@ -1,0 +1,102 @@
+/**
+ * Los 4 tests obligatorios de paridad clean-room definidos por reumanlab-delta.
+ */
+import assert from "node:assert/strict";
+import { ProtoCPU, PRESETS, checkParity } from "./proto_emu.js";
+
+// Modelo bit-a-bit independiente del Ábaco físico (trinquetes + acarreos)
+class AbacusModel {
+  constructor(init = {}) {
+    this.Q = (init.Q ?? 0) & 7;
+    this.M = (init.M ?? 0) & 15;
+    this.A = (init.A ?? 0) & 127;
+    this.CF = 0;
+  }
+  get ZF() { return this.Q === 0 ? 1 : 0; }
+  apply(op, arg) {
+    if (op === "LOAD_Q") this.Q = arg & 7;
+    else if (op === "LOAD_M") this.M = arg & 15;
+    else if (op === "CLR_A") { this.A = 0; this.CF = 0; }
+    else if (op === "INC_A") {
+      let c = 1;
+      for (let i = 0; i < 7 && c; i++) {
+        const bit = (this.A >> i) & 1;
+        if (bit === 0) { this.A |= (1 << i); c = 0; }
+        else { this.A &= ~(1 << i); }
+      }
+      this.CF = c;
+    } else if (op === "ADD") {
+      this.CF = 0;
+      for (let b = 0; b < 4; b++) {
+        if ((this.M >> b) & 1) {
+          let i = b;
+          while (i < 7) {
+            if (((this.A >> i) & 1) === 0) { this.A |= (1 << i); break; }
+            this.A &= ~(1 << i);
+            i++;
+          }
+          if (i === 7) this.CF = 1;
+        }
+      }
+    } else if (op === "SUB") {
+      this.CF = 0;
+      for (let b = 0; b < 4; b++) {
+        if ((this.M >> b) & 1) {
+          let i = b;
+          while (i < 7) {
+            if (((this.A >> i) & 1) === 1) { this.A &= ~(1 << i); break; }
+            this.A |= (1 << i);
+            i++;
+          }
+          if (i === 7) this.CF = 1;
+        }
+      }
+    } else if (op === "DEC_Q") {
+      this.Q = (this.Q - 1 + 8) & 7;
+    } else if (op === "INC_Q") {
+      this.Q = (this.Q + 1) & 7;
+    }
+  }
+}
+
+function runWithParity(bytes, init = {}) {
+  const cpu = new ProtoCPU(bytes, init);
+  const abacus = new AbacusModel(init);
+  let guard = 0;
+  while (!cpu.halted && guard < 128) {
+    const ev = cpu.step();
+    abacus.apply(ev.ins.op, ev.ins.arg);
+    const p = checkParity(abacus, cpu);
+    assert.equal(p.ok, true, `Paridad rota en paso ${cpu.steps} (${ev.ins.asm}): ${p.diff}`);
+    guard++;
+  }
+  assert.equal(cpu.halted, true, "Debe terminar en HALT");
+  return cpu;
+}
+
+// Test 1 (delta): ADD 127 + 1 -> A=0, CF=1
+const t1 = runWithParity(PRESETS.cf127.bytes, { A: 127 });
+assert.equal(t1.A, 0);
+assert.equal(t1.CF, 1);
+
+// Test 2 (delta): SUB 2 - 3 -> A=127, CF=1; luego ADD restaura A=2
+const t2 = runWithParity([0x13, 0x40, 0x30, 0xf0], { A: 2 });
+assert.equal(t2.A, 2);
+// Verificar estado intermedio justo tras SUB
+const t2mid = new ProtoCPU([0x13, 0x40, 0xf0], { A: 2 });
+t2mid.run();
+assert.equal(t2mid.A, 127);
+assert.equal(t2mid.CF, 1);
+
+// Test 3 (delta): MUL 3x2 (03 12 20 30 50 83 F0) -> A=6, Q=0, ZF=1
+const t3 = runWithParity(PRESETS.mul3x2.bytes);
+assert.equal(t3.A, 6);
+assert.equal(t3.Q, 0);
+assert.equal(t3.ZF, 1);
+
+// Test 4 (delta): DIV 14/3 (00 1E 20 30 13 40 A9 51 85 30 F0) -> Q=4, A=2
+const t4 = runWithParity(PRESETS.div14_3.bytes);
+assert.equal(t4.Q, 4);
+assert.equal(t4.A, 2);
+
+console.log("[ProtoCPU Gravedad-8] OK: 4/4 pruebas de paridad clean-room verificadas paso a paso.");
