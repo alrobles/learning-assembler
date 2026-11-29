@@ -2,7 +2,7 @@
  * Los 4 tests obligatorios de paridad clean-room definidos por reumanlab-delta.
  */
 import assert from "node:assert/strict";
-import { ProtoCPU, PRESETS, compileCustomOp, checkParity } from "./proto_emu.js";
+import { ProtoCPU, PRESETS, PRO_PRESETS, compileCustomOp, assembleGravedad8, checkParity } from "./proto_emu.js";
 
 // Modelo bit-a-bit independiente del Ábaco físico (trinquetes + acarreos)
 class AbacusModel {
@@ -111,4 +111,17 @@ const td = runWithParity(compileCustomOp(15, "/", 4).bytes);
 assert.equal(td.Q, 3);
 assert.equal(td.A, 3);
 
-console.log("[ProtoCPU Gravedad-8] OK: 12 pruebas de paridad y compilación arbitraria verificadas.");
+// Tests Gravedad-8 Pro (ensamblador + 5 algoritmos avanzados)
+const runAsm = (src) => {
+  const cpu = new ProtoCPU(assembleGravedad8(src));
+  cpu.run();
+  assert.equal(cpu.halted, true);
+  return cpu;
+};
+assert.equal(runAsm(PRO_PRESETS.fibonacci.asm).A, 13);
+assert.equal(runAsm(PRO_PRESETS.pow2.asm).A, 64);
+assert.equal(runAsm(PRO_PRESETS.gauss.asm).A, 28);
+assert.equal(runAsm(PRO_PRESETS.square.asm).A, 49);
+assert.equal(runAsm(PRO_PRESETS.euclid.asm).A, 3);
+
+console.log("[ProtoCPU Gravedad-8] OK: 17 pruebas verificadas (incluye Fibonacci, 2^6, Gauss, 7^2 y Euclides).");

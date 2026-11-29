@@ -379,6 +379,32 @@ export class AbacusWidget {
         this.ping(300);
         this.render();
         break;
+      case "MOV_MA":
+        this.M = this.A & 15;
+        this.ping(510);
+        this.render();
+        break;
+      case "SWAP_AM": {
+        const oldA = this.A & 15;
+        this.A = this.M & 127;
+        this.M = oldA;
+        this.ping(580);
+        this.render();
+        break;
+      }
+      case "SHL_A": {
+        const s = this.A << 1;
+        this.CF = s > 127 ? 1 : 0;
+        this.A = s & 127;
+        this.ping(this.CF ? 220 : 660);
+        this.render();
+        break;
+      }
+      case "MOV_MQ":
+        this.M = this.Q & 15;
+        this.ping(500);
+        this.render();
+        break;
       case "INC_A":
         this.CF = 0;
         await this.rippleAddA(0, false);

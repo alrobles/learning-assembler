@@ -40,6 +40,12 @@ export function decodeByte(byte) {
         ? { byte: b, op: "INC_Q", arg: 0, asm: "INC Q", action: "1 pelota en Q1–Q3 → Q += 1" }
         : { byte: b, op: "DEC_Q", arg: 0, asm: "DEC Q", action: "1 pelota en Q1–Q3 → Q -= 1" };
     case 0x6: return { byte: b, op: "INC_A", arg: 0, asm: "INC A", action: "1 pelota en A1 → A += 1" };
+    case 0x7:
+      if (lo === 0) return { byte: b, op: "MOV_MA", arg: 0, asm: "MOV M, A", action: "Copia los 4 bits bajos de A hacia M" };
+      if (lo === 1) return { byte: b, op: "SWAP_AM", arg: 0, asm: "SWAP A, M", action: "Intercambia A[3:0] ↔ M (para Fibonacci / Euclides)" };
+      if (lo === 2) return { byte: b, op: "SHL_A", arg: 0, asm: "SHL A", action: "Desplaza A un bit a la izquierda (A × 2)" };
+      if (lo === 3) return { byte: b, op: "MOV_MQ", arg: 0, asm: "MOV M, Q", action: "Copia Q (3 bits) hacia M (para Gauss / N²)" };
+      return { byte: b, op: "NOP", arg: 0, asm: "NOP", action: "Sin operación" };
     case 0x8: return { byte: b, op: "JNZ", arg: lo, asm: `JNZ ${lo.toString(16).toUpperCase()}`, action: `Si NOR(Q)=0 (Q≠0), salta a [${lo.toString(16).toUpperCase()}]` };
     case 0x9: return { byte: b, op: "JZ", arg: lo, asm: `JZ ${lo.toString(16).toUpperCase()}`, action: `Si NOR(Q)=1 (Q=0), salta a [${lo.toString(16).toUpperCase()}]` };
     case 0xa: return { byte: b, op: "JC", arg: lo, asm: `JC ${lo.toString(16).toUpperCase()}`, action: `Si CF=1 (A7), salta a [${lo.toString(16).toUpperCase()}]` };
@@ -237,6 +243,28 @@ export class ProtoCPU {
         deltaText = `A: ${before.A} → ${this.A}${this.CF ? " (CF=1)" : ""}`;
         break;
       }
+      case "MOV_MA":
+        this.M = this.A & 0xf;
+        deltaText = `M ← A (${this.M})`;
+        break;
+      case "SWAP_AM": {
+        const oldA = this.A & 0xf;
+        this.A = this.M & 0x7f;
+        this.M = oldA;
+        deltaText = `A↔M (${this.A}, ${this.M})`;
+        break;
+      }
+      case "SHL_A": {
+        const shifted = this.A << 1;
+        this.CF = shifted > 127 ? 1 : 0;
+        this.A = shifted & 0x7f;
+        deltaText = `A×2: ${before.A} → ${this.A}${this.CF ? " (CF=1)" : ""}`;
+        break;
+      }
+      case "MOV_MQ":
+        this.M = this.Q & 0xf;
+        deltaText = `M ← Q (${this.M})`;
+        break;
       case "JNZ":
         if (this.ZF === 0) {
           nextPc = ins.arg & 0xf;
@@ -306,3 +334,117 @@ export function checkParity(abacus, cpu) {
   if (abacus.CF !== cpu.CF) return { ok: false, diff: "CF" };
   return { ok: true, diff: null };
 }
+
+/**
+ * Ensamblador de 2 pasadas para Gravedad-8 (soporta etiquetas como `LOOP:` y comentarios `;`).
+ */
+export function assembleGravedad8(source) {
+  const rawLines = source.split(/\r?\n/);
+  const labels = {};
+  const parsed = [];
+
+  // Pasada 1: recolectar etiquetas
+  for (let idx = 0; idx < rawLines.length; idx++) {
+    let line = rawLines[idx].replace(/(?:;|#).*$/, "").trim();
+    if (!line) continue;
+    const lblMatch = line.match(/^([A-Za-z_][A-Za-z0-9_]*):\s*(.*)$/);
+    if (lblMatch) {
+      labels[lblMatch[1].toUpperCase()] = parsed.length;
+      line = lblMatch[2].trim();
+      if (!line) continue;
+    }
+    parsed.push({ line, lineNo: idx + 1 });
+  }
+
+  if (parsed.length > 16) {
+    throw new Error(`El programa ocupa ${parsed.length} bytes (máximo 16 bytes en RAM).`);
+  }
+
+  const parseNum = (tok, max) => {
+    const up = tok.toUpperCase();
+    if (up in labels) return labels[up];
+    const n = /^0x/i.test(tok) ? parseInt(tok, 16) : parseInt(tok, 10);
+    if (Number.isNaN(n) || n < 0 || n > max) {
+      throw new Error(`Valor fuera de rango '${tok}' (0..${max})`);
+    }
+    return n;
+  };
+
+  // Pasada 2: emitir bytes
+  const bytes = [];
+  for (const { line, lineNo } of parsed) {
+    const clean = line.replace(/,/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
+    const parts = clean.split(" ");
+    const op = parts[0];
+    try {
+      if (op === "LOAD" && parts[1] === "Q") bytes.push(0x00 | parseNum(parts[2], 7));
+      else if (op === "LOAD" && parts[1] === "M") bytes.push(0x10 | parseNum(parts[2], 15));
+      else if (op === "CLR" && parts[1] === "A") bytes.push(0x20);
+      else if (op === "ADD") bytes.push(0x30);
+      else if (op === "SUB") bytes.push(0x40);
+      else if (op === "DEC" && parts[1] === "Q") bytes.push(0x50);
+      else if (op === "INC" && parts[1] === "Q") bytes.push(0x51);
+      else if (op === "INC" && parts[1] === "A") bytes.push(0x60);
+      else if (op === "MOV" && parts[1] === "M" && parts[2] === "A") bytes.push(0x70);
+      else if (op === "SWAP") bytes.push(0x71);
+      else if (op === "SHL") bytes.push(0x72);
+      else if (op === "MOV" && parts[1] === "M" && parts[2] === "Q") bytes.push(0x73);
+      else if (op === "JNZ") bytes.push(0x80 | parseNum(parts[1], 15));
+      else if (op === "JZ") bytes.push(0x90 | parseNum(parts[1], 15));
+      else if (op === "JC") bytes.push(0xa0 | parseNum(parts[1], 15));
+      else if (op === "HALT") bytes.push(0xf0);
+      else throw new Error(`Instrucción desconocida '${line}'`);
+    } catch (err) {
+      throw new Error(`Línea ${lineNo}: ${err.message}`);
+    }
+  }
+  return bytes;
+}
+
+export const PRO_PRESETS = {
+  fibonacci: {
+    id: "fibonacci",
+    label: "Fibonacci",
+    title: "Sucesión de Fibonacci (1, 2, 3, 5, 8, 13) con SWAP A, M",
+    desc: "Cada vuelta suma A + M y luego intercambia A ↔ M, generando Fibonacci con pura gravedad.",
+    asm: `; Fibonacci: 6 pasos -> A = 13\nLOAD Q, 5\nLOAD M, 1\nCLR A\nINC A\nLOOP:\n  ADD       ; A = A + M\n  SWAP A, M ; A <-> M\n  DEC Q\n  JNZ LOOP\nSWAP A, M   ; deja el mayor (13) en A\nHALT`,
+    cCode: "int A = 1, M = 1, Q = 5;\nwhile (Q--) {\n    int next = A + M;\n    M = A; A = next;\n} // A = 13",
+    pyCode: "a, m = 1, 1\nfor _ in range(5):\n    a, m = a + m, a\nprint(a)  # 13",
+  },
+  pow2: {
+    id: "pow2",
+    label: "Potencias 2⁶",
+    title: "Potencias de 2 (1 → 2 → 4 → 8 → 16 → 32 → 64) con SHL A",
+    desc: "Desplazar los bits de A una posición hacia abajo en el ábaco equivale exactamente a multiplicar por 2.",
+    asm: `; 2^6 = 64 desplazando bits\nLOAD Q, 6\nCLR A\nINC A       ; A = 1\nLOOP:\n  SHL A     ; A = A * 2\n  DEC Q\n  JNZ LOOP\nHALT`,
+    cCode: "int A = 1;\nfor (int Q = 6; Q > 0; Q--) {\n    A <<= 1; // 2, 4, 8, 16, 32, 64\n}",
+    pyCode: "a = 1\nfor _ in range(6):\n    a <<= 1\nprint(a)  # 64",
+  },
+  gauss: {
+    id: "gauss",
+    label: "Gauss 1..7",
+    title: "Suma de Gauss: 1 + 2 + 3 + 4 + 5 + 6 + 7 = 28",
+    desc: "Copia el contador Q hacia M en cada vuelta (MOV M, Q) para sumar todos los enteros desde 7 hasta 1.",
+    asm: `; Suma triangular 7+6+5+4+3+2+1 = 28\nLOAD Q, 7\nCLR A\nLOOP:\n  MOV M, Q  ; M = Q\n  ADD       ; A += Q\n  DEC Q\n  JNZ LOOP\nHALT`,
+    cCode: "int A = 0;\nfor (int Q = 7; Q > 0; Q--) {\n    A += Q;\n} // 28",
+    pyCode: "print(sum(range(1, 8)))  # 28",
+  },
+  square: {
+    id: "square",
+    label: "Cuadrado 7²",
+    title: "Elevar al cuadrado: 7² = 49 (en 7 bytes)",
+    desc: "Copia Q en M una sola vez (MOV M, Q) y luego suma M siete veces.",
+    asm: `; 7^2 = 49\nLOAD Q, 7\nMOV M, Q    ; M = 7\nCLR A\nLOOP:\n  ADD\n  DEC Q\n  JNZ LOOP\nHALT`,
+    cCode: "int Q = 7, M = Q, A = 0;\nwhile (Q--) A += M; // 49",
+    pyCode: "n = 7\nprint(n * n)  # 49",
+  },
+  euclid: {
+    id: "euclid",
+    label: "Euclides MCD",
+    title: "MCD(15, 6) = 3 — Algoritmo de Euclides (300 a.C.)",
+    desc: "Resta M de A hasta que dispare CF=1, restaura el residuo e intercambia A ↔ M hasta hallar el máximo común divisor.",
+    asm: `; MCD(15, 6) = 3 (Euclides)\nLOAD M, 15\nCLR A\nADD         ; A = 15\nLOAD M, 6   ; M = 6\nMOD:\n  SUB       ; A -= M\n  JC REST   ; si A < 0\n  LOAD Q, 1\n  JNZ MOD\nREST:\n  ADD       ; A = residuo (3)\n  SWAP A, M ; A=6, M=3\n  SUB       ; 6-3=3\n  SUB       ; 3-3=0 -> M=3 es el MCD!\n  SWAP A, M ; deja MCD=3 en A\nHALT`,
+    cCode: "int a = 15, m = 6;\nwhile (m != 0) {\n    int r = a % m;\n    a = m; m = r;\n} // a == 3",
+    pyCode: "import math\nprint(math.gcd(15, 6))  # 3",
+  },
+};

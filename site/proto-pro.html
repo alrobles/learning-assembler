@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravedad-8 Pro · Algoritmos con Canicas · Dentro del silicio</title>
+<meta name="description" content="Versión avanzada de la Protocomputadora Gravedad-8: ejecuta Fibonacci, Potencias de 2, Suma de Gauss, Cuadrados y Euclides (MCD) sobre el Ábaco de Gravedad, más editor ensamblador en vivo.">
+<meta name="theme-color" content="#060e10">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  main.pro-wrap {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 14px 18px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .top-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .dual-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(96px, 8fr) minmax(0, 48fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  @media (max-width: 1060px) { .dual-stage { grid-template-columns: 1fr; } }
+
+  .side-pane {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pane-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--mint);
+  }
+  .pane-head .sub { color: var(--dim); text-transform: none; letter-spacing: 0; }
+
+  .big-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .big-box {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 7px;
+    text-align: center;
+    font-family: var(--mono);
+  }
+  .big-box.hl { border-color: var(--mint); }
+  .big-box .k { font-size: 10px; color: var(--dim); text-transform: uppercase; }
+  .big-box .v { font-size: 26px; font-weight: 800; color: var(--fg); line-height: 1.1; }
+  .big-box.hl .v { color: var(--mint); }
+
+  .bridge-pane {
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.09), var(--surface));
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 14px;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    gap: 10px;
+    font-family: var(--mono);
+  }
+  .bridge-pulse {
+    width: 100%;
+    padding: 10px 6px;
+    border-radius: 10px;
+    background: var(--code-bg);
+    border: 1px solid var(--gold);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .bridge-pulse.flash { box-shadow: 0 0 22px rgba(245, 158, 11, 0.5); transform: scale(1.04); }
+  .bridge-byte { font-size: 22px; font-weight: 800; color: var(--gold); }
+  .bridge-asm { font-size: 10.5px; color: #eaf4f4; font-weight: 700; margin-top: 2px; }
+  .bridge-delta { font-size: 10px; color: var(--mint); margin-top: 5px; word-break: break-word; }
+
+  .parity-badge {
+    width: 100%;
+    padding: 8px 6px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    border: 1px solid var(--mint);
+    background: color-mix(in srgb, var(--mint) 14%, var(--code-bg));
+    color: var(--mint);
+    line-height: 1.35;
+  }
+
+  .mem16 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; font-family: var(--mono); }
+  .mcell {
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 7px;
+    padding: 4px 2px;
+    text-align: center;
+  }
+  .mcell.pc { border-color: var(--gold); background: rgba(245, 158, 11, 0.16); box-shadow: 0 0 0 1px var(--gold); }
+  .mcell .addr { font-size: 8.5px; color: #67878d; display: block; }
+  .mcell .hex { font-size: 13px; font-weight: 800; color: #eaf4f4; }
+  .mcell.pc .hex { color: #fbbf24; }
+  .mcell .mn { font-size: 8px; color: #2dd4bf; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .trace-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    min-height: 36px;
+  }
+  .trace-chip {
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  /* Editor ensamblador en vivo */
+  .asm-editor {
+    width: 100%;
+    min-height: 155px;
+    resize: vertical;
+    background: var(--code-bg);
+    border: 1px solid var(--line2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #eaf4f4;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    outline: none;
+  }
+  .asm-editor:focus { border-color: var(--mint); }
+  .asm-err {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #fb7185;
+    background: rgba(244, 63, 94, 0.12);
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    border-radius: 7px;
+    padding: 6px 10px;
+  }
+
+  .isa-ref {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    line-height: 1.55;
+  }
+  .isa-ref b { color: var(--gold); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#071013" stroke="#27444d"/>
+      <rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#f59e0b"/>
+      <path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke="#2dd4bf" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <b>Dentro del <em>silicio</em></b>
+    <span>Gravedad-8 Pro</span>
+  </a>
+  <span class="chip">Fibonacci · 2ⁿ · Gauss · Euclides · Ensamblador</span>
+  <nav class="top-nav">
+    <a href="index.html">6 Niveles</a>
+    <a href="mecanica.html">Mecánica</a>
+    <a href="proto.html">Proto-CPU</a>
+    <a href="proto-pro.html" class="active">Proto Pro</a>
+    <a href="emulator.html">La Máquina</a>
+    <a href="challenges.html">Retos RE</a>
+    <button class="theme-btn" id="btnTheme" aria-label="Cambiar tema">☀</button>
+  </nav>
+</header>
+
+<main class="pro-wrap">
+  <div class="top-strip">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <div class="pills" id="proPills"></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <span class="mono" style="font-size:12px;color:var(--dim)" id="stepLabel">Paso 0 · PC=0</span>
+      <button class="btn btn-gold" style="padding:8px 16px" id="btnStep">Paso →</button>
+      <button class="btn btn-primary" style="padding:8px 16px" id="btnPlay">▶ Ejecutar</button>
+      <button class="btn btn-ghost" style="padding:8px 14px" id="btnReset">↺ Reiniciar</button>
+    </div>
+  </div>
+
+  <div class="dual-stage">
+    <!-- IZQUIERDA: Ábaco de Gravedad completo -->
+    <section class="side-pane">
+      <div class="pane-head">
+        <span>1 · Ábaco de Gravedad (Física real)</span>
+        <span class="sub" id="abAction">listo</span>
+      </div>
+      <div id="abacusMount"></div>
+      <div class="big-readout">
+        <div class="big-box"><div class="k">Q (3b)</div><div class="v" id="bigQ">0</div></div>
+        <div class="big-box"><div class="k">M (4b)</div><div class="v" id="bigM">0</div></div>
+        <div class="big-box hl"><div class="k">Acumulador A</div><div class="v" id="bigA">0</div></div>
+      </div>
+    </section>
+
+    <!-- CENTRO: Puente + Paridad -->
+    <aside class="bridge-pane">
+      <div style="font-size:10px;color:var(--gold);letter-spacing:0.1em;font-weight:800">GRAVEDAD-8<br>PRO ⚡</div>
+      <div class="bridge-pulse" id="bridgePulse">
+        <div class="bridge-byte" id="brByte">05</div>
+        <div class="bridge-asm" id="brAsm">LOAD Q, 5</div>
+        <div class="bridge-delta" id="brDelta">listo</div>
+      </div>
+      <div class="parity-badge" id="parityBadge">Q/M/A/ZF/CF<br>= ✓ OK</div>
+    </aside>
+
+    <!-- DERECHA: RAM 16B + Secuencia generada + Editor Ensamblador en vivo -->
+    <section class="side-pane">
+      <div class="pane-head">
+        <span>2 · RAM (16 bytes) y Ensamblador en vivo</span>
+        <span class="sub" id="proTitle"></span>
+      </div>
+
+      <div class="mem16" id="mem16"></div>
+
+      <div class="trace-strip" id="traceStrip">
+        <span style="color:var(--dim)">Secuencia de A:</span>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="mono" style="font-size:11px;color:var(--mint);text-transform:uppercase;font-weight:700">Editor Ensamblador (soporta etiquetas LOOP:)</span>
+        <button class="btn btn-primary" id="btnAssemble" style="padding:6px 14px;font-size:12.5px">Ensamblar y cargar →</button>
+      </div>
+      <textarea class="asm-editor" id="asmEditor" spellcheck="false"></textarea>
+      <div class="asm-err" id="asmErr" hidden></div>
+
+      <div class="isa-ref">
+        <b>ISA Pro (16 bytes):</b>
+        <code>LOAD Q,n</code> (0..7) · <code>LOAD M,n</code> (0..15) · <code>CLR A</code> · <code>ADD</code> · <code>SUB</code> ·
+        <code>DEC Q</code> · <code>INC Q</code> · <code>INC A</code> · <code>MOV M,A</code> · <code>MOV M,Q</code> ·
+        <code>SWAP A,M</code> · <code>SHL A</code> (×2) · <code>JNZ/JZ/JC etiq</code> · <code>HALT</code>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+  import { ProtoCPU, PRO_PRESETS, assembleGravedad8, decodeByte, fmtByte, checkParity } from "./js/proto_emu.js";
+  import { AbacusWidget } from "./js/abacus_widget.js";
+  import { initThemeToggle } from "./js/theme.js";
+
+  initThemeToggle("btnTheme");
+
+  let currentKey = "fibonacci";
+  let currentBytes = [];
+  let playing = false;
+  let busy = false;
+  let timer = null;
+  let aTrace = [];
+
+  const cpu = new ProtoCPU();
+  const abacus = new AbacusWidget(document.getElementById("abacusMount"), { msPerSeg: 75 });
+  const asmEditor = document.getElementById("asmEditor");
+  const asmErr = document.getElementById("asmErr");
+
+  function loadBytes(bytes, title) {
+    stopPlay();
+    currentBytes = bytes;
+    cpu.load(bytes);
+    abacus.setState({ Q: cpu.Q, M: cpu.M, A: cpu.A, CF: cpu.CF });
+    aTrace = [];
+    if (title) document.getElementById("proTitle").textContent = title;
+    document.getElementById("abAction").textContent = "listo · pulsa «Paso →» o «▶ Ejecutar»";
+    asmErr.hidden = true;
+    render();
+  }
+
+  function loadProPreset(key) {
+    currentKey = key;
+    const p = PRO_PRESETS[key];
+    asmEditor.value = p.asm;
+    loadBytes(assembleGravedad8(p.asm), p.title);
+  }
+
+  function renderPills() {
+    const wrap = document.getElementById("proPills");
+    wrap.innerHTML = "";
+    for (const [k, p] of Object.entries(PRO_PRESETS)) {
+      const btn = document.createElement("button");
+      btn.className = "pill-btn" + (k === currentKey ? " active" : "");
+      btn.textContent = p.label;
+      btn.addEventListener("click", () => loadProPreset(k));
+      wrap.appendChild(btn);
+    }
+  }
+
+  function render() {
+    renderPills();
+    abacus.render();
+    document.getElementById("stepLabel").textContent = `Paso ${cpu.steps} · PC=${cpu.pc.toString(16).toUpperCase()}`;
+    document.getElementById("btnStep").disabled = cpu.halted || busy;
+
+    document.getElementById("bigQ").textContent = abacus.Q;
+    document.getElementById("bigM").textContent = abacus.M;
+    document.getElementById("bigA").textContent = abacus.A;
+
+    const shown = cpu.lastEvent ? cpu.lastEvent.ins : cpu.peek();
+    document.getElementById("brByte").textContent = shown ? fmtByte(shown.byte) : "F0";
+    document.getElementById("brAsm").textContent = shown ? shown.asm : "HALT";
+    document.getElementById("brDelta").textContent = cpu.lastEvent ? cpu.lastEvent.deltaText : "listo";
+
+    const parity = checkParity(abacus, cpu);
+    const pb = document.getElementById("parityBadge");
+    pb.innerHTML = parity.ok ? "Q/M/A/ZF/CF<br>= ✓ OK" : `≠ ${parity.diff}`;
+
+    const m16 = document.getElementById("mem16");
+    m16.innerHTML = "";
+    for (let i = 0; i < 16; i++) {
+      const dec = decodeByte(cpu.mem[i]);
+      const cell = document.createElement("div");
+      cell.className = "mcell" + (i === cpu.pc ? " pc" : "");
+      cell.innerHTML = `<span class="addr">${i.toString(16).toUpperCase()}</span><span class="hex">${fmtByte(dec.byte)}</span><span class="mn">${dec.asm}</span>`;
+      m16.appendChild(cell);
+    }
+
+    const tr = document.getElementById("traceStrip");
+    tr.innerHTML = `<span style="color:var(--dim)">Secuencia de A:</span>`;
+    for (const v of aTrace.slice(-12)) {
+      const chip = document.createElement("span");
+      chip.className = "trace-chip";
+      chip.textContent = v;
+      tr.appendChild(chip);
+    }
+  }
+
+  async function doStep() {
+    if (busy || cpu.halted) return false;
+    busy = true;
+    document.getElementById("btnStep").disabled = true;
+    try {
+      const prevA = cpu.A;
+      const ev = cpu.step();
+      if (!ev) return false;
+
+      const pulse = document.getElementById("bridgePulse");
+      pulse.classList.add("flash");
+      setTimeout(() => pulse.classList.remove("flash"), 250);
+      document.getElementById("abAction").textContent = ev.ins.action;
+
+      await abacus.executeInstruction(ev.ins);
+      if (cpu.A !== prevA && cpu.A > 0) aTrace.push(cpu.A);
+      return !cpu.halted;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function stopPlay() {
+    playing = false;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    document.getElementById("btnPlay").textContent = "▶ Ejecutar";
+  }
+
+  async function playLoop() {
+    if (!playing) return;
+    const more = await doStep();
+    if (more && playing) timer = setTimeout(playLoop, 220);
+    else stopPlay();
+  }
+
+  document.getElementById("btnStep").addEventListener("click", () => { stopPlay(); doStep(); });
+  document.getElementById("btnPlay").addEventListener("click", () => {
+    if (playing) { stopPlay(); return; }
+    if (cpu.halted) loadBytes(currentBytes);
+    playing = true;
+    document.getElementById("btnPlay").textContent = "⏸ Pausar";
+    playLoop();
+  });
+  document.getElementById("btnReset").addEventListener("click", () => loadBytes(currentBytes));
+  document.getElementById("btnAssemble").addEventListener("click", () => {
+    try {
+      const bytes = assembleGravedad8(asmEditor.value);
+      currentKey = null;
+      loadBytes(bytes, `Programa ensamblado (${bytes.length} bytes)`);
+    } catch (err) {
+      asmErr.textContent = err.message;
+      asmErr.hidden = false;
+    }
+  });
+
+  loadProPreset("fibonacci");
+</script>
+</body>
+</html>
