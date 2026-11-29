@@ -60,3 +60,13 @@ Con el dividendo ya en `A`, el divisor en `M` y `Q = 0`:
 
 - **Vista en 2 columnas:** tira de 16 bytes (`PC` iluminado + tarjeta de instrucción activa + vista dual `Bytes / Ensamblador / C`) a un lado, y el **Ábaco de Gravedad** sincronizado al otro (verificando `Q`, `M`, `A`, `ZF/NOR`, `CF` y el estado del árbol repartidor tras cada instrucción).
 - **Programa precargado:** `3 × 2` (`03 12 20 30 50 83 F0`) + presets `5 × 3`, `14 ÷ 3` y editor de celdas de 16 bytes con botón **PASO →** y **AUTO lento**.
+
+---
+
+## 4. Panel distribuido de 3 máquinas KU (`reumanlab`, `reumanlab-gamma`, `reumanlab-delta`)
+
+| Nodo | Agente / Rol | Aporte clave al diseño |
+| --- | --- | --- |
+| **`reumanlab`** (`EEB-JJT3284`) | Devin (`gpt-6-2-astra-medium`) · Arquitecto ISA | Tabla exacta de 5 capas para `3×2` (`03 12 20 30 50 83 F0`) y `14÷3` (`00 1E 20 30 13 40 A9 51 85 30 F0`), usando `LOAD M,14; CLR A; ADD` para cargar `A=14` sin inventar un opcode extra. |
+| **`reumanlab-gamma`** (`EEB-6W47243`) | Muse · Divulgación científica y UX | Lema *«De la caída nace el código»*: pantalla dividida (Ábaco ↔ Chip 1-byte) con **torre de 4 pisos** (`Máquina → Ensamblador → C → Python`) sincronizada por un haz de luz, botón **Tiempo bala** y demo interactiva «Cuenta tu edad» (`for i in range(n)`). |
+| **`reumanlab-delta`** (`EEB-63T5S32`) | Devin (`gpt-6-2-astra-medium`) · Auditor clean-room | Detectó el caso borde de desbordamiento de `Q` (`7 → 0`) en `DIV` si `INC Q` cae a `0` antes de `JNZ`, y definió **4 pruebas obligatorias de paridad paso a paso** (`PC`, `A[6:0]`, `CF`, `Q`): (1) `127+1 → A=0, CF=1`, (2) `2−3 → A=127, CF=1` y `ADD` restaura `2`, (3) `MUL 3×2 → A=6, Q=0`, (4) `DIV 14÷3 → Q=4, A=2`. |
