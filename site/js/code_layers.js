@@ -156,7 +156,7 @@ export function renderCodeLayer(preEl, { mem, pc, layer, decodeFn }) {
   const src = decoded.map((d, i) => {
     const mark = i === pc ? "▶ " : "  ";
     const addr = i.toString(16).toUpperCase();
-    return `${mark}# ${addr}: ${opToPy(d)}`;
+    return `${mark}${opToPy(d).padEnd(24)} # [${addr}]`;
   }).join("\n");
-  preEl.innerHTML = highlightCode(src, "py");
+  preEl.innerHTML = highlightCode(src, "python");
 }

@@ -13,11 +13,11 @@ export function escapeHtml(str) {
 const RULES = {
   python: [
     { cls: "tok-com", re: /#[^\n]*/ },
-    { cls: "tok-kw", re: /\b(?:def|return|if|else|elif|for|in|while|and|or|not|import|from|as|assert)\b/ },
+    { cls: "tok-kw", re: /\b(?:def|return|if|else|elif|for|in|while|break|continue|pass|and|or|not|import|from|as|assert)\b/ },
     { cls: "tok-type", re: /\b(?:int|float|str|bool|None|True|False)\b/ },
     { cls: "tok-fn", re: /\b(?:abs|print|len|LOAD_FAST|BINARY_OP|RETURN_VALUE|LOAD_GLOBAL|RESUME)\b/ },
     { cls: "tok-num", re: /\b0x[0-9a-fA-F]+\b|\b\d+\b/ },
-    { cls: "tok-op", re: /->|\/\/|[+\-*/%^=<>]+/ },
+    { cls: "tok-op", re: /->|\/\/|<<|>>|[+\-*/%^=<>!&|~]+/ },
   ],
   r: [
     { cls: "tok-com", re: /#[^\n]*/ },
@@ -28,8 +28,8 @@ const RULES = {
   ],
   c: [
     { cls: "tok-com", re: /\/\/[^\n]*|\/\*[\s\S]*?\*\// },
-    { cls: "tok-kw", re: /\b(?:return|if|else|for|while|extern|void|const|static)\b/ },
-    { cls: "tok-type", re: /\b(?:int64_t|uint64_t|int32_t|int|long|double|char|size_t)\b/ },
+    { cls: "tok-kw", re: /\b(?:return|if|else|for|while|goto|extern|void|const|static)\b/ },
+    { cls: "tok-type", re: /\b(?:int64_t|uint64_t|int32_t|uint8_t|int|long|double|char|size_t)\b/ },
     { cls: "tok-fn", re: /\b(?:add_i64|sub_i64|mul_i64|div_i64|main|printf|assert)\b/ },
     { cls: "tok-num", re: /\b0x[0-9a-fA-F]+\b|\b\d+(?:LL)?\b/ },
     { cls: "tok-op", re: /[+\-*/%=<>!&|^]+/ },
@@ -53,7 +53,7 @@ const RULES = {
 };
 
 export function highlightCode(code, lang) {
-  const rules = RULES[lang];
+  const rules = RULES[lang === "py" ? "python" : lang];
   if (!rules) return escapeHtml(code);
 
   const combined = new RegExp(
